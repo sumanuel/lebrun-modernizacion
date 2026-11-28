@@ -14,6 +14,7 @@ namespace lebrun.formularios.compras
         public frmRif()
         {
             InitializeComponent();
+            AplicarDiseno();
         }
 
         private void button1_Click(object sender, EventArgs e)

@@ -108,7 +108,7 @@ namespace lebrun.formularios.compras
             movContab = new movimientoContable();
             retISLR = new retencionISLR();
             compania.obtenerCodigoCompaniaActual();
-            
+            AplicarDiseno();
         }
 
         public frmServicios(string doc, string suf, string pro, string tip, int opc)
@@ -137,6 +137,7 @@ namespace lebrun.formularios.compras
             provee = pro;
             tipo = tip;
             opcion = Convert.ToString(opc);
+            AplicarDiseno();
         }
 
         public frmServicios(string doc, string suf, string pro, string tip, int opc, int tab)
@@ -166,6 +167,7 @@ namespace lebrun.formularios.compras
             tipo = tip;
             opcion = Convert.ToString(opc);
             caso = tab;
+            AplicarDiseno();
         }
 
         
@@ -2205,7 +2207,8 @@ namespace lebrun.formularios.compras
 
         private void fechaRecepcion_Validating(object sender, CancelEventArgs e)
         {
-            if (fechaRecepcion.Value.CompareTo(this.fechaEmision.Value) == -1) 
+            // las fechas se comparan sin la hora: el selector arranca con la hora actual y avisaba aunque fuera el mismo dia
+            if (fechaRecepcion.Value.Date < this.fechaEmision.Value.Date)
             {
                 MessageBox.Show("Fecha De Recepcion Es Anterio a la Fecha de Emicion", "Informacion ", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 fechaRecepcion.Value = Convert.ToDateTime(DateTime.Now.ToString("dd/MM/yyyy"));
@@ -2215,7 +2218,7 @@ namespace lebrun.formularios.compras
 
         private void fechaVenc_Validating(object sender, CancelEventArgs e)
         {
-            if (fechaVenc.Value.CompareTo(this.fechaEmision.Value) == -1)
+            if (fechaVenc.Value.Date < this.fechaEmision.Value.Date)
             {
                 MessageBox.Show("Fecha De Vencimiento Es Anterio a la Fecha de Emicion", "Informacion ", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 fechaVenc.Value = Convert.ToDateTime(DateTime.Now.ToString("dd/MM/yyyy"));
@@ -2226,7 +2229,7 @@ namespace lebrun.formularios.compras
         private void fechaEmision_Validating(object sender, CancelEventArgs e)
         {
             DateTime Hoy = DateTime.Today;
-            if (fechaEmision.Value.CompareTo(Hoy) != 0 && fechaEmision.Value.CompareTo(Hoy) != -1)
+            if (fechaEmision.Value.Date > Hoy)
             {
                 MessageBox.Show("Fecha De Emision Es Mayor a la Fecha de a la fecha actual", "Informacion ", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 fechaEmision.Value = Convert.ToDateTime(DateTime.Now.ToString("dd/MM/yyyy"));

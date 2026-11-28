@@ -27,6 +27,7 @@ namespace lebrun.formularios.compras
             InitializeComponent();
             serv = new Servicios();
             retISLR = new retencionISLR();
+            AplicarDiseno();
         }
 
         private void lbxServicios_Load(object sender, EventArgs e)
@@ -90,28 +91,7 @@ namespace lebrun.formularios.compras
 
             dataGridView1.DataSource = serv.armarLbxServicios(StrSql);
 
-            dataGridView1.Columns[2].Visible = false;
-            dataGridView1.Columns[9].Visible = false;
-
-            dataGridView1.Columns[0].Width = 100;
-            dataGridView1.Columns[1].Width = 50;
-            dataGridView1.Columns[2].Width = 50;
-            dataGridView1.Columns[3].Width = 80;
-            dataGridView1.Columns[4].Width = 210;
-            dataGridView1.Columns[5].Width = 80;
-            dataGridView1.Columns[6].Width = 80;
-            dataGridView1.Columns[7].Width = 70;
-            dataGridView1.Columns[8].Width = 100;
-            dataGridView1.Columns[9].Width = 50;
-            dataGridView1.Columns[10].Width = 50;
-
-            dataGridView1.Columns[5].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            dataGridView1.Columns[6].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            dataGridView1.Columns[7].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            dataGridView1.Columns[8].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-
-            dataGridView1.AllowUserToResizeColumns = false;
-            dataGridView1.AllowUserToResizeRows = false;
+            configurarColumnas();
 
             cambiarStatus();
         }
@@ -222,23 +202,7 @@ namespace lebrun.formularios.compras
 
             dataGridView1.DataSource = serv.armarLbxServicios(StrSql);
 
-            dataGridView1.Columns[2].Visible = false;
-            dataGridView1.Columns[9].Visible = false;
-
-            dataGridView1.Columns[0].Width = 100;
-            dataGridView1.Columns[1].Width = 50;
-            dataGridView1.Columns[2].Width = 50;
-            dataGridView1.Columns[3].Width = 80;
-            dataGridView1.Columns[4].Width = 210;
-            dataGridView1.Columns[5].Width = 80;
-            dataGridView1.Columns[6].Width = 80;
-            dataGridView1.Columns[7].Width = 70;
-            dataGridView1.Columns[8].Width = 100;
-            dataGridView1.Columns[9].Width = 50;
-            dataGridView1.Columns[10].Width = 50;
-
-            dataGridView1.AllowUserToResizeColumns = false;
-            dataGridView1.AllowUserToResizeRows = false;
+            configurarColumnas();
 
             cambiarStatus();
 
@@ -331,7 +295,7 @@ namespace lebrun.formularios.compras
 
         private void cambiarStatus()
         {
-            for (int i = 0; i < dataGridView1.Rows.Count - 1; i++)
+            for (int i = 0; i < dataGridView1.Rows.Count; i++)
             {
                 if (dataGridView1.Rows[i].Cells[7].Value.ToString().Equals("1"))
                 {

@@ -294,11 +294,17 @@
     <Compile Include="formularios\complementos\lbxTrabjadores.Designer.cs">
       <DependentUpon>lbxTrabjadores.cs</DependentUpon>
     </Compile>
+    <Compile Include="formularios\compras\frmOpcionesServicios.Diseno.cs">
+      <DependentUpon>frmOpcionesServicios.cs</DependentUpon>
+    </Compile>
     <Compile Include="formularios\compras\frmOpcionesServicios.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="formularios\compras\frmOpcionesServicios.Designer.cs">
       <DependentUpon>frmOpcionesServicios.cs</DependentUpon>
+    </Compile>
+    <Compile Include="formularios\compras\frmRif.Diseno.cs">
+      <DependentUpon>frmRif.cs</DependentUpon>
     </Compile>
     <Compile Include="formularios\compras\frmRif.cs">
       <SubType>Form</SubType>
@@ -306,11 +312,18 @@
     <Compile Include="formularios\compras\frmRif.Designer.cs">
       <DependentUpon>frmRif.cs</DependentUpon>
     </Compile>
+    <Compile Include="formularios\compras\frmServicios.Diseno.cs">
+      <DependentUpon>frmServicios.cs</DependentUpon>
+    </Compile>
     <Compile Include="formularios\compras\frmServicios.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="formularios\compras\frmServicios.Designer.cs">
       <DependentUpon>frmServicios.cs</DependentUpon>
+    </Compile>
+    <Compile Include="formularios\compras\EstiloCompras.cs" />
+    <Compile Include="formularios\compras\lbxServicios.Diseno.cs">
+      <DependentUpon>lbxServicios.cs</DependentUpon>
     </Compile>
     <Compile Include="formularios\compras\lbxServicios.cs">
       <SubType>Form</SubType>
@@ -876,6 +889,9 @@
     <Compile Include="formularios\importaciones\frmImportaciones.Designer.cs">
       <DependentUpon>frmImportaciones.cs</DependentUpon>
     </Compile>
+    <Compile Include="formularios\importaciones\frmOrdenCompra.Diseno.cs">
+      <DependentUpon>frmOrdenCompra.cs</DependentUpon>
+    </Compile>
     <Compile Include="formularios\importaciones\frmOrdenCompra.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -893,6 +909,9 @@
     </Compile>
     <Compile Include="formularios\importaciones\lbxImportaciones.Designer.cs">
       <DependentUpon>lbxImportaciones.cs</DependentUpon>
+    </Compile>
+    <Compile Include="formularios\importaciones\lbxOrdenDeCompra.Diseno.cs">
+      <DependentUpon>lbxOrdenDeCompra.cs</DependentUpon>
     </Compile>
     <Compile Include="formularios\importaciones\lbxOrdenDeCompra.cs">
       <SubType>Form</SubType>

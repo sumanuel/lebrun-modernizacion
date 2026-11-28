@@ -34,7 +34,7 @@ namespace lebrun.formularios.importaciones
             InitializeComponent();
             usuarioActual = new UsuarioSistema();
             refImportaciones = new frmImportaciones();
-
+            AplicarDiseno();
         }
 
         private void lbxOrdenDeCompra_Load(object sender, EventArgs e)

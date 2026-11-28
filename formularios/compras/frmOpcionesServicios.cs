@@ -37,6 +37,7 @@ namespace lebrun.formularios.compras
         public frmOpcionesServicios()
         {
             InitializeComponent();
+            AplicarDiseno();
         }
 
         public frmOpcionesServicios(string pro, string docu, string suf, string tipo, string nomb, string usu)
@@ -52,6 +53,7 @@ namespace lebrun.formularios.compras
             txtNombre.Text = nomb;
             usuario = usu;
             this.FormClosed += frmOpcionesServicios_FormClosed;
+            AplicarDiseno();
         }
 
         // Salir ya no anula las retenciones: quedan pendientes y se pueden generar despues con el boton Opciones de la lista.

@@ -60,7 +60,7 @@ namespace lebrun.formularios.importaciones
         {
             InitializeComponent();
             usuarioNuevo = new UsuarioSistema();
-
+            AplicarDiseno();
         }
 
         private void button5_Click(object sender, EventArgs e)
