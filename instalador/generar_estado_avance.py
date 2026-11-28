@@ -107,7 +107,7 @@ r.bold = True
 r.font.size = Pt(20)
 r.font.color.rgb = AZUL
 p("Condición de pago, forma de pago, mejoras en facturación y revisión de compras — Sistema Lebrun", color=GRIS, tam=11)
-p("Fecha: 27/11/2026. Resume lo pedido en las observaciones del cliente del 10/11/2026, en las respuestas posteriores (incluidos los puntos 15 y 16) y en los informes de pruebas del 20/11/2026 y del 27/11/2026, "
+p("Fecha: 28/11/2026. Resume lo pedido en las observaciones del cliente del 10/11/2026, en las respuestas posteriores (incluidos los puntos 15 y 16) y en los informes de pruebas del 20/11/2026 y del 27/11/2026, "
   "además de la revisión de dos pantallas de Compras: lo que ya está hecho, lo que falta y lo que necesita hacer o confirmar el cliente. Las pruebas se hicieron en una copia local de la base de datos (MariaDB) "
   "y en una copia de producción de solo lectura; no se probó con una impresora fiscal ni con el servidor de producción.", cursiva=True, color=GRIS, tam=9)
 
@@ -115,7 +115,7 @@ p("Fecha: 27/11/2026. Resume lo pedido en las observaciones del cliente del 10/1
 d.add_heading("1. Resumen", 1)
 p("Lo pedido en las observaciones 1 a 16 y en las pruebas del 20/11 y del 27/11 está programado, probado en el ambiente de pruebas e incluido en el instalador Lebrun_Setup_1.2.2_x86.exe, salvo dos puntos del 27/11 "
   "que necesitan una respuesta del cliente (buscar por fecha los precios en dólares y los listados de inventario con costos). Además se revisaron y corrigieron dos pantallas de Compras: la Orden de compra para "
-  "Productos y Otras Cuentas x Pagar. Lo que queda es aplicarlo en el ambiente del cliente (primero el script de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
+  "Productos y Otras Cuentas x Pagar, que también tienen un diseño nuevo, como el del Informe de Precios. Lo que queda es aplicarlo en el ambiente del cliente (primero el script de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
 punto("las versiones anteriores tienen fallas en estas dos pantallas de Compras. Si se cargaron documentos reales con ellas, conviene revisarlos (ver la sección 3.1): la corrección no cambia lo que ya está guardado.", "Importante:")
 punto("el reporte del cuadre de caja ya no sale en blanco; la búsqueda de precios en bolívares por fecha ya trae resultados; en la factura se ve la sigla de la forma de pago; el Informe de Precios muestra el proveedor en el título; "
       "y el Estado de cuentas se puede imprimir.", "Pruebas del 27/11:")
@@ -234,6 +234,9 @@ tabla(
          "Ya se pueden cargar préstamos, giros y pagarés. Funcionan la búsqueda por fecha y la actualización de la lista; la contabilidad guarda el RIF del proveedor; se actualiza su última compra; no salen errores con la lista vacía; "
          "al modificar se ven los rótulos correctos. Al salir de las opciones ya no se anulan las retenciones: quedan pendientes y se generan después. "
          "El botón «Islr» (retención sobre un documento ya cargado) ahora marca el libro de ISLR, contabiliza lo retenido y muestra el comprobante.", "Hecho"],
+        ["Diseño de las dos pantallas",
+         "Las listas, la carga de documentos, la orden de compra y las opciones tienen el mismo diseño que el Informe de Precios. Son los mismos campos y se recorren igual con la tecla Tab. En Otras Cuentas x Pagar la condición de pago quedó junto a las fechas y el botón «Islr» "
+         "ahora se lee «ISLR». En la rejilla de la orden las cifras ya no muestran decimales sobrantes (se guardan igual). También se corrigió el aviso de «fecha mayor a la actual» que salía al pasar con Tab por la fecha de hoy.", "Hecho"],
     ],
     [4.2, 10.5, 2.0],
     columna_estado=2,
@@ -329,6 +332,9 @@ punto("Orden de compra: se probó en el programa en bolívares, dólares y euros
 punto("Otras Cuentas x Pagar: se probó en el programa con las tasas de IVA actuales: factura, carga temporal, modificación, cierre definitivo, una falla provocada al grabar (no quedó nada a medias), nota de crédito, retenciones de IVA e ISLR, el botón «Islr», "
       "el comprobante contable, la búsqueda por fecha y un pagaré. No se probaron las notas de débito, los anticipos, los préstamos, los giros ni la retención de ISLR sobre una nota de crédito. Para probar la creación de cuentas contables se desactivó en la base local "
       "la copia automática de cuentas a las demás compañías (esas bases no están en el ambiente de pruebas): hay que confirmarla en el ambiente del cliente. Los datos de prueba se borraron.")
+punto("Diseño nuevo de las dos pantallas de Compras: en Otras Cuentas x Pagar se cargó un documento usando solo el teclado, se guardó en temporal, se modificó, se cerró como definitivo y se consultó. La orden de compra se cargó, se grabó, se vio, se modificó sin que cambien los datos guardados y se imprimió. "
+      "También se probaron las lupas de proveedor, tipo y cuenta (Cuentas x Pagar) y de proveedor y producto (orden), y los campos de la nota de crédito. La carga de Cuentas x Pagar se simuló en una pantalla de 1366 x 768. Las retenciones, el pagaré y la nota de crédito completa se probaron antes del cambio de diseño y no se repitieron. "
+      "No se probó con el texto de Windows ampliado a más de 100 %.")
 punto("Instalador 1.2.2: se probó como actualización silenciosa de una instalación 1.2.1 en una PC de pruebas (conserva el servidor y la configuración, registra la versión nueva, deja un solo desinstalador y los controles de la impresora fiscal registrados), "
       "y el programa instalado abre con las dos pantallas de Compras. No se probó en una PC limpia ni con el asistente visible.")
 punto("No se probó con MySQL 5.5 real ni con impresora fiscal.")
