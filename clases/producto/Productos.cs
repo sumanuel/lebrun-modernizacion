@@ -12,7 +12,7 @@ using System.Configuration;
 
 namespace lebrun.clases.producto
 {
-    class Productos
+    partial class Productos
     {
         //Llmado de clases
         Principal SistemaUs;// llamado al la informacion de la pataklla principal
@@ -1023,37 +1023,6 @@ namespace lebrun.clases.producto
             dataBaseConection.cerrarConexion();
             return dt;
         }
-        //agregar producto nuevo
-        public bool agregarProducto(string codigo, string descrip, string categoria, string subCategoria, string editable
-            , string estado, string iva, string contenido,string obser1, string obser2, string obser3, string procede,
-            decimal capacidad, decimal comisionVentas, string exMax, string esMin, string garantia, string volume, string alto, string ancho
-            , decimal comisionCompra, string aracel, string codeFabri,string PDD)
-        {
-            //Insert adminv
-            
-            bool Ciclope = true;
-            senteciaSql = null;
-            senteciaSql = "INSERT INTO adminv(inv_codigo,inv_descri,inv_codmarca,inv_grupo,inv_subgru,inv_divisi," +
-             "inv_editar,inv_estado,inv_imag,inv_imppat,inv_iva,inv_metcos,inv_observ,inv_obse,inv_obser,inv_proced" +
-            ",inv_promo,inv_reqmed,inv_peso,inv_utiliz,inv_fechacre,inv_capaci,inv_comision,inv_cosfob,inv_cosmer," +
-            "inv_exismax,inv_exismin,inv_grados,inv_imppvp,inv_garantia,inv_memo,inv_porarancel,inv_pordesc,inv_impexp," +
-            "inv_impfab,inv_volumen,inv_alto,inv_ancho,inv_comcob,inv_arancel,inv_codfab,inv_pordesc2,inv_pordesc3)" +
-            "Value('" + codigo + "','" + descrip + "','000001','" + categoria + "','" + subCategoria + "','000001','" + editable + "','" + estado + "'" +
-            ",'','0001','" + iva + "','Promedio','"+obser1+"','"+obser2+"','"+obser3+"','" + procede + "','No','Si','0','Venta','" + DateTime.Now.Year + "-" + DateTime.Now.Month + "-" + DateTime.Now.Day + "','" + capacidad + "'" +
-            ",'" + comisionVentas + "','0.00000','0.00','" + exMax + "','" + esMin + "','" + contenido + "','No','" + garantia + "','','0.00','"+PDD+"'" +
-            ",'0.00','0.00','" + volume + "','" + alto + "','" + ancho + "','" + comisionCompra + "','" + aracel + "','" + codeFabri + "','0.00','0.00');";
-            dataBaseConection.ejecutarInsert(senteciaSql);
-
-            senteciaSql = null;
-            senteciaSql = "INSERT INTO adminv2(inv2_codigo,cod_moneda,cod_pais,ult_costo,cost_prom," +
-                "pre_lista2,pre_ext,dcto_prov1,dcto_prov2,dcto_prov3,existencia, fec_ult_compra,ult_provee," +
-                "ult_refer_compra,ult_cant_compra,fec_ult_vent,ult_cliente_vent,ult_refer_vent,ult_cant_vent," +
-                "fec_ult_aju,ult_refer_aju,ult_cant_aju,prefac,pedido,fecha_infreso,inv_ex," +
-                "codigo_Barra,precio_pmvp)Value('" + codigo + "','','','0.00','0.00','0.00','0.00','0.00','0.00','0.00','0.00','1800-01-01'," +
-                "'','','0.00','1800-01-01','','','0.00','1800-01-01','','0.00','0.00','0.00','1800-01-01','1','0','0.00');";
-            dataBaseConection.ejecutarInsert(senteciaSql);
-            return Ciclope;
-        }
         public void modifProducto(string codigo)
         {
             DataTable dt;
@@ -1092,30 +1061,6 @@ namespace lebrun.clases.producto
             dt = dataBaseConection.fDataTable(senteciaSql);
             this.desAracProduc = dt.Rows[0]["ara_descri"].ToString();
             dataBaseConection.cerrarConexion();
-        }
-        public bool actualizarProducto(string descrip,string categoria,string subCategoria,string editar,string pdd,string estado,
-            string iva,string contenido,string obser1, string obser2,string obser3,string proced,string capaci, string comVentas,string comCompra
-            ,string exMax,string exMin, string volume,string alto,string ancho,string aracel,string codfab,string codigo,string GDP) 
-        {
-            bool Ciclope = true;
-            senteciaSql = null;
-            try
-            {
-                senteciaSql = "UPDATE adminv SET inv_descri='" + descrip + "',inv_grupo='" + categoria + "',inv_subgru='" + subCategoria + "',inv_editar='" + editar + "',inv_pordesc='" + pdd + "',inv_estado='" + estado + "'," +
-                    " inv_iva='"+iva+"',inv_observ='"+obser1+"',inv_obse='"+obser2+"',inv_obser='"+obser3+"',inv_proced='"+proced+"',inv_capaci='"+capaci+"',inv_comision='"+comVentas+"'," +
-                    "inv_exismax='" + exMax + "',inv_exismin='" + exMin + "',inv_grados='" + contenido + "',inv_volumen='" + volume + "',inv_alto='" + alto + "',inv_ancho='" + ancho + "',inv_comcob='" + comCompra + "',inv_arancel='" + aracel + "'," +
-                    "inv_codfab='" + codfab + "',inv_garantia='"+GDP+"' WHERE inv_codigo='" + codigo + "';";
-                dataBaseConection.ejecutarInsert(senteciaSql);
-
-            }
-            catch(Exception e) 
-            {
-            
-            }
-            dataBaseConection.cerrarConexion();
-            return Ciclope;
-           
-        
         }
         //para coninuar 4 de enero
         //public bool estadoProducto(string codigo)
@@ -1208,40 +1153,6 @@ namespace lebrun.clases.producto
             {
                 MessageBox.Show("No Se Llenado ComboBox:" + ex.ToString());
             }
-        }
-        public bool inserAsigProvee(string codProd,string codProv,string pais,string moneda) 
-        {
-            bool Ciclope = true;
-            senteciaSql = null;
-            senteciaSql = "INSERT INTO adminvparam(pin_codigo,pin_proveedor,pin_pais,pin_moneda)" +
-                "Value('" + codProd + "','" + codProv + "','" + pais + "','" + moneda + "')";
-            dataBaseConection.ejecutarInsert(senteciaSql);
-            dataBaseConection.cerrarConexion();
-            return Ciclope;
-        }
-        public void codPaises(string pais) 
-        {
-            DataTable dt;
-            senteciaSql = null;
-            senteciaSql = "SELECT pais_codigo  FROM admpais WHERE pais_descri='" + pais + "'";
-            dt = dataBaseConection.fDataTable(senteciaSql);
-            this.codPais = dt.Rows[0]["pais_codigo"].ToString();
-            dataBaseConection.cerrarConexion();
-        }
-        public void codPaisProv(string codigo)
-        {
-            DataTable dt;
-            string codPaisProv;
-            senteciaSql = null;
-            senteciaSql = "SELECT pro_pais,pro_divisa FROM admproveedor WHERE pro_codigo='" + codigo + "'";
-            dt = dataBaseConection.fDataTable(senteciaSql);
-            codPaisProv = dt.Rows[0]["pro_pais"].ToString();
-            this.monedaPais = dt.Rows[0]["pro_divisa"].ToString();
-            senteciaSql = null;
-            senteciaSql = "SELECT pais_descri FROM admpais WHERE pais_codigo='" + codPaisProv + "'";
-            dt = dataBaseConection.fDataTable(senteciaSql);
-            this.nombrePais = dt.Rows[0]["pais_descri"].ToString();
-            dataBaseConection.cerrarConexion();
         }
         public void llenarUnidad(ComboBox cb) 
         {

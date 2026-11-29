@@ -161,6 +161,7 @@
     <Compile Include="clases\pedidos\AprobacionGerencial.cs" />
     <Compile Include="clases\producto\Etiqueta.cs" />
     <Compile Include="clases\producto\Productos.cs" />
+    <Compile Include="clases\producto\ProductosGrabacion.cs" />
     <Compile Include="clases\proveedores\Proveedores.cs" />
     <Compile Include="clases\Reportes\arc.cs" />
     <Compile Include="clases\Reportes\ReportesProductos.cs" />

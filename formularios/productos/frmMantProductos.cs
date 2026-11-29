@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -17,7 +18,6 @@ namespace lebrun.formularios.productos
     public partial class frmMantProductos : Form
     {
         private Productos productos;
-        frmAsignarProveedor proveedor;
         DataSet ds=new DataSet();
         AutoCompleteStringCollection source = new AutoCompleteStringCollection();
         AutoCompleteStringCollection source1 = new AutoCompleteStringCollection();
@@ -44,6 +44,17 @@ namespace lebrun.formularios.productos
             this.ttmensajes.SetToolTip(this.button2, "buscar Sub-Categoria");
             this.ttmensajes.SetToolTip(this.button3, "Buscar Arancel");
             this.ttmensajes.SetToolTip(this.button4, "Buscar Iva");
+            txtCodigo.Leave += txtCodigo_Leave;
+            LimitarLargos();
+        }
+
+        // Largo de las columnas de adminv: lo que no cabe se recorta sin avisar o hace fallar el guardado.
+        private void LimitarLargos()
+        {
+            txtObser1.MaxLength = txtObser2.MaxLength = txtObser3.MaxLength = 120;
+            txtExMax.MaxLength = txtExMin.MaxLength = txtAlto.MaxLength = txtAncho.MaxLength = 6;
+            txtVolume.MaxLength = 5;
+            txtGPD.MaxLength = 3;
         }
 
         private void button3_Click(object sender, EventArgs e)
@@ -68,7 +79,6 @@ namespace lebrun.formularios.productos
         private void frmMantProductos_Load(object sender, EventArgs e)
         {
             productos = new Productos();
-            proveedor = new frmAsignarProveedor();
                 //Source();
         }
 
@@ -165,26 +175,60 @@ namespace lebrun.formularios.productos
 
         private void txtCodigo_KeyPress(object sender, KeyPressEventArgs e)
         {
-            string codigoExiste;
             e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
 
             txtCodigo.MaxLength = 15;
             if ((txtCodigo.Text.Length > 0 && e.KeyChar == 13))
             {
-                txtCodigo.Text = string.Format("{0:000000000000000}", Convert.ToDouble(txtCodigo.Text));
-                codigoExiste = productos.validaCodProducto(txtCodigo.Text);
-                if (codigoExiste == txtCodigo.Text)
-                {
-                    MessageBox.Show("El Codigo Ya Existe!!", "Invalido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtCodigo.Clear();
-                    txtCodigo.Focus();
-                }
-                else
+                if (RevisarCodigo())
                 {
                     txtDescripcion.Focus();
                 }
+                else
+                {
+                    txtCodigo.Focus();
+                }
             }
-            
+
+        }
+
+        // Al dejar el codigo con Tab o con el raton se revisa igual que con Enter.
+        private void txtCodigo_Leave(object sender, EventArgs e)
+        {
+            if (eleccion == "Agregar" && txtCodigo.Text != "" && !RevisarCodigo())
+            {
+                BeginInvoke((Action)(() => txtCodigo.Focus()));
+            }
+        }
+
+        // Completa el codigo con ceros hasta 15 digitos. Si no son solo numeros o ya existe, avisa y lo borra.
+        private bool RevisarCodigo()
+        {
+            string codigo = txtCodigo.Text.Trim();
+
+            if (codigo == "")
+            {
+                return false;
+            }
+
+            if (!codigo.All(char.IsDigit))
+            {
+                txtCodigo.Clear();
+                MessageBox.Show("El código solo admite números.", "Invalido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            codigo = codigo.PadLeft(15, '0');
+            txtCodigo.Text = codigo;
+
+            if (productos.validaCodProducto(codigo) != "0")
+            {
+                txtCodigo.Clear();
+                MessageBox.Show("El Codigo Ya Existe!!", "Invalido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         private void txtDescripcion_KeyPress(object sender, KeyPressEventArgs e)
@@ -461,33 +505,88 @@ namespace lebrun.formularios.productos
 
         private void BtnRegistra_Click(object sender, EventArgs e)
         {
-            string accion ="Agre";
-            decimal comVenta = Convert.ToDecimal(txtComVenta.Text);
-            decimal comCombra = Convert.ToDecimal(txtComCobra.Text);
-            decimal capacidad = Convert.ToDecimal(txtCapacidad.Text.Replace(",","."));
-            txtPDD.Text = txtPDD.Text.Replace(",", ".");
-            if (validarCampos()==false)
+            if (validarCampos() || !NumerosValidos())
             {
-                if (cmdIva.Text != "GN")
-                {
-                    if (MessageBox.Show("¿Esta Seguro Que Desea Cambiar La Tasa Inpuesto?", "Pregunta", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
-                    {
-                        cmdIva.Focus();
-                    }
-                }
-                
-                productos.agregarProducto(txtCodigo.Text, txtDescripcion.Text, txtCategoria.Text, txtSubCategoria.Text, cmdDescEdit.Text,
-                cmdEstado.Text, cmdIva.Text,txtContenido.Text, txtObser1.Text, txtObser2.Text, txtObser3.Text, cmdProced.Text, capacidad,
-                comVenta, txtExMax.Text, txtExMin.Text, txtGPD.Text, txtVolume.Text, txtAlto.Text, txtAncho.Text,
-                comCombra, txtArancel.Text, txtFabricate.Text,txtPDD.Text);
-                productos.trazUsuario(idPc, ipPc, modulo, accion, txtCodigo.Text);
-                proveedor.txtCodProd.Text = txtCodigo.Text;
-                proveedor.txtDesProd.Text = txtDescripcion.Text;
-                proveedor.txtCodProv.Focus();
-                proveedor.ShowDialog();
-                this.Close();
+                return;
             }
-       }
+
+            if (!RevisarCodigo())
+            {
+                txtCodigo.Focus();
+                return;
+            }
+
+            if (cmdIva.Text != "GN" && MessageBox.Show("¿Esta Seguro Que Desea Cambiar La Tasa Inpuesto?", "Pregunta",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+            {
+                cmdIva.Focus();
+                return;
+            }
+
+            FichaProducto ficha = LeerFicha();
+            ficha.Capacidad = Convert.ToDecimal(txtCapacidad.Text.Replace(",", ".")).ToString(CultureInfo.InvariantCulture);
+
+            // El producto se graba al confirmar el proveedor; si esa ventana se cierra sin grabar, la ficha sigue abierta.
+            using (frmAsignarProveedor proveedor = new frmAsignarProveedor())
+            {
+                proveedor.txtCodProd.Text = ficha.Codigo;
+                proveedor.txtDesProd.Text = ficha.Descripcion;
+                proveedor.Grabar = (codigoProveedor, codigoPais, moneda) =>
+                    productos.CrearProducto(ficha, codigoProveedor, codigoPais, moneda, idPc, ipPc, modulo);
+
+                if (proveedor.ShowDialog() == DialogResult.OK)
+                {
+                    this.Close();
+                }
+            }
+        }
+
+        // Lo que hay escrito en la ficha, con los decimales escritos con punto como los guarda la base.
+        private FichaProducto LeerFicha()
+        {
+            return new FichaProducto
+            {
+                Codigo = txtCodigo.Text, Descripcion = txtDescripcion.Text, Categoria = txtCategoria.Text,
+                SubCategoria = txtSubCategoria.Text, Editable = cmdDescEdit.Text, Estado = cmdEstado.Text, Iva = cmdIva.Text,
+                Procedencia = cmdProced.Text, Arancel = txtArancel.Text, CodigoFabricante = txtFabricate.Text,
+                Observacion1 = txtObser1.Text, Observacion2 = txtObser2.Text, Observacion3 = txtObser3.Text,
+                Contenido = ConPunto(txtContenido), Capacidad = ConPunto(txtCapacidad), PorcentajeDescuento = ConPunto(txtPDD),
+                ComisionVenta = ConPunto(txtComVenta), ComisionCobranza = ConPunto(txtComCobra),
+                ExistenciaMaxima = txtExMax.Text, ExistenciaMinima = txtExMin.Text, Garantia = txtGPD.Text,
+                Volumen = txtVolume.Text, Alto = txtAlto.Text, Ancho = txtAncho.Text
+            };
+        }
+
+        private static string ConPunto(TextBox campo)
+        {
+            return campo.Text.Trim().Replace(",", ".");
+        }
+
+        // Las casillas decimales no pueden quedar vacias. Descuento y comision de venta admiten hasta 99,99.
+        private bool NumerosValidos()
+        {
+            return EsNumero(txtContenido, "Contenido", null) && EsNumero(txtPDD, "Porcentaje de Descuento", 99.99m)
+                && EsNumero(txtComCobra, "Comisión de Cobranza", null) && EsNumero(txtComVenta, "Comisión de Venta", 99.99m)
+                && EsNumero(txtCapacidad, "Capacidad", null);
+        }
+
+        private static bool EsNumero(TextBox campo, string nombre, decimal? maximo)
+        {
+            decimal valor;
+
+            if (decimal.TryParse(ConPunto(campo), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out valor)
+                && (maximo == null || valor <= maximo))
+            {
+                return true;
+            }
+
+            string pedido = maximo == null ? "un número" : "un número entre 0 y 99,99";
+            MessageBox.Show("La casilla «" + nombre + "» debe tener " + pedido + ". Si no aplica, coloque 0.",
+                "ADVERTENCIA", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            campo.Focus();
+            campo.SelectAll();
+            return false;
+        }
 
         private bool validarCampos() 
         {
@@ -608,17 +707,24 @@ namespace lebrun.formularios.productos
         }
         private void btnActulizar_Click(object sender, EventArgs e)
         {
-            if (validarCampos()== false) 
+            if (validarCampos() || !NumerosValidos())
             {
-                string accion="Modi";
-                productos.actualizarProducto(txtDescripcion.Text, txtCategoria.Text, txtSubCategoria.Text, cmdDescEdit.Text, txtPDD.Text.Replace(",", ".")
-                , cmdEstado.Text, cmdIva.Text, txtContenido.Text.Replace(",", "."), txtObser1.Text, txtObser2.Text, txtObser3.Text, cmdProced.Text, txtCapacidad.Text.Replace(",", ".")
-                ,txtComVenta.Text.Replace(",", "."), txtComCobra.Text.Replace(",", "."), txtExMax.Text, txtExMin.Text, txtVolume.Text, txtAlto.Text, txtAncho.Text
-                ,txtArancel.Text, txtFabricate.Text, txtCodigo.Text,txtGPD.Text);
-                productos.trazUsuario(idPc, ipPc, modulo, accion, txtCodigo.Text);
-                MessageBox.Show("Se a Actualizado Correctamente!!", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                this.Close();
+                return;
             }
+
+            try
+            {
+                productos.GuardarCambios(LeerFicha(), idPc, ipPc, modulo);
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Modificar el producto " + txtCodigo.Text);
+                MessageBox.Show("No se guardaron los cambios.\n\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            MessageBox.Show("Se a Actualizado Correctamente!!", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            this.Close();
         }
 
         private void frmMantProductos_FormClosed(object sender, FormClosedEventArgs e)
