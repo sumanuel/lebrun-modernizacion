@@ -80,6 +80,14 @@ namespace lebrun.formularios.productos
             return val;
         }
 
+        // Para abrir la pantalla desde un producto: lo deja cargado como si se hubiera escrito su codigo.
+        public void CargarProducto(string codigo)
+        {
+            txtCodigo.Text = codigo;
+            txtCodigo_Leave(txtCodigo, EventArgs.Empty);
+            txtPrecio.Focus();
+        }
+
         private void txtCodigo_Leave(object sender, EventArgs e)
         {
             if (txtCodigo.Text != "")

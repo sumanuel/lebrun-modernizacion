@@ -7,19 +7,21 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using lebrun.clases.producto;
+using lebrun.clasesData;
 namespace lebrun.formularios.productos
 {
     public partial class lbxElimiPromo : Form
     {
         Productos productos;
-        private DataView dv;
         private DataTable dt;
+        private DataRow porTerminar;   // la promocion que se pidio eliminar, aunque despues se marque otra fila
         public string idPc;
         public string ipPc;
         public string modulo = "Eliminacion De Promo";
         public lbxElimiPromo()
         {
             InitializeComponent();
+            Text = "Eliminacion De Promociones";
             this.ttmensajes.SetToolTip(this.btnSalir, "Salir");
             this.ttmensajes.SetToolTip(this.btnCancelar, "Cancelar");
             this.ttmensajes.SetToolTip(this.btnEliminar, "Eliminar");
@@ -29,7 +31,7 @@ namespace lebrun.formularios.productos
         {
             for (int i = 0; i < dataGridView1.Rows.Count; i++)
             {
-                string val = dataGridView1.Rows[i].Cells[7].Value.ToString();
+                string val = dataGridView1.Rows[i].Cells["Status"].Value.ToString();
                 if (val == "Activo")
                 {
                     dataGridView1.Rows[i].DefaultCellStyle.BackColor = Color.Green;
@@ -41,33 +43,58 @@ namespace lebrun.formularios.productos
         private void lbxElimiPromo_Load(object sender, EventArgs e)
         {
             productos = new Productos();
-            dt = productos.eliminarPromo(txtCodigo.Text);
-            dv = new DataView(dt);
-            this.dataGridView1.DataSource = dt;
-            dataGridView1.Columns[0].HeaderText = "Medida";
-            dataGridView1.Columns[1].HeaderText = "Medida promo";
-            dataGridView1.Columns[2].HeaderText = "Fecha De Fin";
-            dataGridView1.Columns[3].HeaderText = "Fecha De Desde";
-            dataGridView1.Columns[4].HeaderText = "Precios";
-            dataGridView1.Columns[5].HeaderText = "Observacion";
-            dataGridView1.Columns[6].HeaderText = "Multiplo";
-            colorActivo();
+            dataGridView1.DataBindingComplete += delegate { colorActivo(); };
+            Cargar();
             groupBox2.Visible = false;
+        }
+
+        private void Cargar()
+        {
+            dt = productos.eliminarPromo(txtCodigo.Text);
+            this.dataGridView1.DataSource = dt;
+
+            if (dataGridView1.Columns.Count == 0)
+            {
+                return;
+            }
+
+            string[,] titulos =
+            {
+                { "prom_lista", "Lista" }, { "prom_undmed", "Medida" }, { "prom_undpro", "Medida promo" },
+                { "prom_canreq", "Requerida" }, { "prom_cantpro", "Otorgada" }, { "porm_precio", "Precio" },
+                { "prom_multiplo", "Multiplo" }, { "desde", "Desde" }, { "hasta", "Hasta" },
+                { "prom_observ", "Observacion" }, { "Status", "Estado" }
+            };
+
+            for (int i = 0; i < titulos.GetLength(0); i++)
+            {
+                dataGridView1.Columns[titulos[i, 0]].HeaderText = titulos[i, 1];
+            }
+
+            dataGridView1.Columns["clave_desde"].Visible = false;
+            dataGridView1.Columns["clave_hasta"].Visible = false;
+            colorActivo();
         }
 
         private void btnEliminar_Click(object sender, EventArgs e)
         {
-            string Statud = dataGridView1.CurrentRow.Cells["Status"].Value.ToString();
-            if (Statud == "Activo")
+            if (dataGridView1.CurrentRow == null)
             {
-                groupBox2.Visible = true;
-                groupBox1.Visible = false;
-                label3.Text = "¿Desea Eliminar Esta Promocion?";
+                MessageBox.Show("El producto no tiene promociones.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
-            else
+
+            porTerminar = ((DataRowView)dataGridView1.CurrentRow.DataBoundItem).Row;
+
+            if (porTerminar["Status"].ToString() == "Inactivo")
             {
-                MessageBox.Show("Solo Se Puede Desactivar Producto Activo !!", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                MessageBox.Show("Solo Se Puede Desactivar Una Promocion Activa o Programada !!", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                return;
             }
+
+            groupBox2.Visible = true;
+            groupBox1.Visible = false;
+            label3.Text = "¿Desea Eliminar Esta Promocion?";
         }
 
         private void btnSalir_Click(object sender, EventArgs e)
@@ -83,26 +110,22 @@ namespace lebrun.formularios.productos
 
         private void btnAgreUnidad_Click(object sender, EventArgs e)
         {
-            string accion = "Elim";
-            string codigo = txtCodigo.Text;
-            string fechaInicio = dataGridView1.CurrentRow.Cells["prom_fchedes"].Value.ToString(); ;
-            string frchaFin = dataGridView1.CurrentRow.Cells["prom_fchfin"].Value.ToString(); ;
-            productos.desactivarPromo(codigo,frchaFin,fechaInicio);
             groupBox2.Visible = false;
             groupBox1.Visible = true;
-            dt = productos.eliminarPromo(txtCodigo.Text);
-            dv = new DataView(dt);
-            this.dataGridView1.DataSource = dt;
-            dataGridView1.Columns[0].HeaderText = "Medida";
-            dataGridView1.Columns[1].HeaderText = "Fecha De Fin";
-            dataGridView1.Columns[2].HeaderText = "Fecha De Desde";
-            dataGridView1.Columns[3].HeaderText = "Precios";
-            dataGridView1.Columns[4].HeaderText = "Observacion";
-            dataGridView1.Columns[5].HeaderText = "Multiplo";
-            colorActivo();
-            productos.trazUsuario(idPc, ipPc, modulo, accion, codigo);
-            MessageBox.Show("Se Desactivar Con Exito !!", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            dataGridView1.Update();
+
+            try
+            {
+                productos.TerminarPromocion(txtCodigo.Text, porTerminar, idPc, ipPc, modulo);
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Eliminar una promocion del producto " + txtCodigo.Text);
+                MessageBox.Show("No se eliminó la promoción.\n\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            Cargar();
+            MessageBox.Show("Se Desactivo Con Exito !!", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

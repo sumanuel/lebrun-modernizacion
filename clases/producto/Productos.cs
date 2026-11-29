@@ -389,6 +389,8 @@ namespace lebrun.clases.producto
         }
         public DataTable buscarProductoFrm(string opcion, string value, bool condicion)
         {
+            // el texto buscado puede traer apostrofos
+            value = MySqlHelper.EscapeString(value);
             DataTable dt;
             if ((opcion.Equals("")) && (opcion.Equals("")) || (opcion.Equals(null)) && (opcion.Equals(null)))
             {
@@ -1284,23 +1286,19 @@ namespace lebrun.clases.producto
             dataBaseConection.cerrarConexion();
             return Ciclope;
         }
-        public DataTable eliminarPromo(string codigo) 
+        // Promociones del producto con su estado segun las fechas. Las columnas "clave_" identifican la fila al terminarla.
+        public DataTable eliminarPromo(string codigo)
         {
             DataTable dt;
-            senteciaSql = null;
-            senteciaSql = "SELECT prom_undmed,prom_undpro,DATE_FORMAT(prom_fchfin,'%Y/%m/%d') AS prom_fchfin,DATE_FORMAT(prom_fchedes,'%Y/%m/%d') AS prom_fchedes,porm_precio,prom_observ,prom_multiplo,replace(replace(prom_status,'0','Inactivo'),'1','Activo')As Status FROM admpromociones WHERE prom_codigo='" + codigo + "';";
+            senteciaSql = "SELECT prom_lista,prom_undmed,prom_undpro,prom_canreq,prom_cantpro,porm_precio,prom_multiplo," +
+                "DATE_FORMAT(prom_fchedes,'%d/%m/%Y') AS desde,DATE_FORMAT(prom_fchfin,'%d/%m/%Y') AS hasta,prom_observ," +
+                "CASE WHEN CURDATE()>prom_fchfin THEN 'Inactivo' WHEN CURDATE()<prom_fchedes THEN 'Programada' ELSE 'Activo' END AS Status," +
+                "DATE_FORMAT(prom_fchedes,'%Y-%m-%d') AS clave_desde,DATE_FORMAT(prom_fchfin,'%Y-%m-%d') AS clave_hasta " +
+                "FROM admpromociones WHERE prom_codigo='" + MySqlHelper.EscapeString(codigo) + "' " +
+                "ORDER BY prom_fchfin DESC,prom_fchedes DESC,prom_lista";
             dt = dataBaseConection.fDataTable(senteciaSql);
             dataBaseConection.cerrarConexion();
             return dt;
-        }
-        public bool desactivarPromo(string codigo, string fechaF,string fechaD)
-        {
-            bool Ciclope = true;
-            senteciaSql = null;
-            senteciaSql = "UPDATE admpromociones SET prom_status='0' WHERE prom_codigo='" + codigo + "'AND prom_fchfin='"+fechaF+"' AND prom_fchedes='" + fechaD + "' ;";
-            dataBaseConection.ejecutarInsert(senteciaSql);
-            dataBaseConection.cerrarConexion();
-            return Ciclope;
         }
     }
 

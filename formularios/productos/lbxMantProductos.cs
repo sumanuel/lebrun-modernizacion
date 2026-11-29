@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using lebrun.clases.producto;
 using lebrun.clasesData;
 using lebrun.formularios.gerencial;
+using lebrun.formularios.complementos;
 
 namespace lebrun.formularios.productos
 {
@@ -23,6 +24,7 @@ namespace lebrun.formularios.productos
         private lbxConsultaGerente gerenTiend;
         private string seleccion;
         private bool palbContetiva;
+        private string contenidoDeLaLista = "Productos activos";
         public string frmProduct;
         public string ipMaq;
         public delegate void gerenteAdmin(string datoProduct);
@@ -61,6 +63,7 @@ namespace lebrun.formularios.productos
             ttmensajes.SetToolTip(btnLimpiar, "Actulizar");
             ttmensajes.SetToolTip(btnSalir, "Salir");
             ttmensajes.SetToolTip(btnUnidMed, "Opciones Adicionales");
+            btnImprimir.Click += btnImprimir_Click;
         }
 
 
@@ -111,6 +114,29 @@ namespace lebrun.formularios.productos
             dv = new DataView(dtMantProduct);
             this.dataGridView1.DataSource = dtMantProduct;
             dataGridView1.AutoResizeColumns();
+            contenidoDeLaLista = "Productos activos";
+        }
+
+        // Imprime, con vista previa, la lista que esta en pantalla.
+        private void btnImprimir_Click(object sender, EventArgs e)
+        {
+            int cantidad = dataGridView1.Rows.Count;
+
+            if (cantidad == 0)
+            {
+                MessageBox.Show("No hay productos en la lista para imprimir.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            Principal principal = Application.OpenForms.OfType<Principal>().FirstOrDefault();
+            ImpresionGrilla impresion = new ImpresionGrilla();
+            impresion.Grilla = dataGridView1;
+            impresion.Compania = principal != null && principal.empresaActual != null ? principal.empresaActual.Nombre : "";
+            impresion.Titulo = "Listado de Productos";
+            impresion.Detalle.Add(contenidoDeLaLista);
+            impresion.Totales.Add("Productos en la lista: " + cantidad + (cantidad >= 200 ? " (la lista muestra como máximo 200)" : ""));
+            impresion.Horizontal = true;
+            impresion.VistaPrevia(this);
         }
 
         private void btnBuscar_Click_1(object sender, EventArgs e)
@@ -161,6 +187,8 @@ namespace lebrun.formularios.productos
                 }
                 dataGridView1.DataSource = null;
                 dataGridView1.DataSource = mantProduct.buscarProductoFrm(seleccion, txtBusqueda.Text, palbContetiva);
+                RadioButton criterio = rbtCodigo.Parent.Controls.OfType<RadioButton>().First(r => r.Checked);
+                contenidoDeLaLista = "Búsqueda por " + criterio.Text + ": " + txtBusqueda.Text;
                 dataGridView1.AutoResizeColumns();
                 txtBusqueda.SelectionStart = 0;
                 txtBusqueda.SelectionLength = txtBusqueda.Text.Length;

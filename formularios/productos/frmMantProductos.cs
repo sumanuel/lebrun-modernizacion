@@ -45,6 +45,7 @@ namespace lebrun.formularios.productos
             this.ttmensajes.SetToolTip(this.button3, "Buscar Arancel");
             this.ttmensajes.SetToolTip(this.button4, "Buscar Iva");
             txtCodigo.Leave += txtCodigo_Leave;
+            txtCapacidad.KeyPress += txtCapacidad_KeyPress;
             LimitarLargos();
         }
 
@@ -145,7 +146,7 @@ namespace lebrun.formularios.productos
 
         private void txtPDD_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
+            SoloDecimal((TextBox)sender, e);
             if ((txtPDD.Text.Length > 0 && e.KeyChar == 13))
             {
                 txtComCobra.Focus();
@@ -422,7 +423,7 @@ namespace lebrun.formularios.productos
 
         private void txtContenido_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
+            SoloDecimal((TextBox)sender, e);
             if ((txtContenido.Text.Length > 0 && e.KeyChar == 13))
             {
                 button3.Focus();
@@ -431,7 +432,7 @@ namespace lebrun.formularios.productos
 
         private void txtComCobra_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
+            SoloDecimal((TextBox)sender, e);
             if ((txtComCobra.Text.Length > 0 && e.KeyChar == 13))
             {
                 txtComVenta.Focus();
@@ -440,7 +441,7 @@ namespace lebrun.formularios.productos
 
         private void txtComVenta_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
+            SoloDecimal((TextBox)sender, e);
             if ((txtComVenta.Text.Length > 0 && e.KeyChar == 13))
             {
                 txtExMax.Focus();
@@ -524,7 +525,6 @@ namespace lebrun.formularios.productos
             }
 
             FichaProducto ficha = LeerFicha();
-            ficha.Capacidad = Convert.ToDecimal(txtCapacidad.Text.Replace(",", ".")).ToString(CultureInfo.InvariantCulture);
 
             // El producto se graba al confirmar el proveedor; si esa ventana se cierra sin grabar, la ficha sigue abierta.
             using (frmAsignarProveedor proveedor = new frmAsignarProveedor())
@@ -575,13 +575,13 @@ namespace lebrun.formularios.productos
             decimal valor;
 
             if (decimal.TryParse(ConPunto(campo), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out valor)
-                && (maximo == null || valor <= maximo))
+                && decimal.Round(valor, 2) == valor && (maximo == null || valor <= maximo))
             {
                 return true;
             }
 
             string pedido = maximo == null ? "un número" : "un número entre 0 y 99,99";
-            MessageBox.Show("La casilla «" + nombre + "» debe tener " + pedido + ". Si no aplica, coloque 0.",
+            MessageBox.Show("La casilla «" + nombre + "» debe tener " + pedido + ", con 2 decimales como máximo. Si no aplica, coloque 0.",
                 "ADVERTENCIA", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
             campo.Focus();
             campo.SelectAll();
@@ -737,10 +737,18 @@ namespace lebrun.formularios.productos
             
         }
 
-        private void txtCapacidad_TextChanged(object sender, KeyPressEventArgs e)
+        // Casillas decimales: digitos y un solo separador, coma o punto.
+        private static void SoloDecimal(TextBox campo, KeyPressEventArgs e)
         {
-            e.Handled = char.IsNumber(e.KeyChar) || e.KeyChar == 8 ? false : true;
-            if ((txtVolume.Text.Length > 0 && e.KeyChar == 13))
+            string queda = campo.Text.Remove(campo.SelectionStart, campo.SelectionLength);
+            bool separador = (e.KeyChar == ',' || e.KeyChar == '.') && queda.IndexOfAny(new char[] { ',', '.' }) < 0;
+            e.Handled = !(char.IsDigit(e.KeyChar) || e.KeyChar == 8 || separador);
+        }
+
+        private void txtCapacidad_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            SoloDecimal(txtCapacidad, e);
+            if (e.KeyChar == 13)
             {
                 if (eleccion == "Agregar")
                 {

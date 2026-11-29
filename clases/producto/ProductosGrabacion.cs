@@ -115,6 +115,28 @@ namespace lebrun.clases.producto
             });
         }
 
+        // Termina una promocion igual que la pantalla Off: le pone como fin el dia de ayer, asi deja de aplicar y queda en el historial.
+        public void TerminarPromocion(string codigo, DataRow promocion, string usuario, string ip, string modulo)
+        {
+            dataBaseConection.ejecutarTransaccion((conexion, transaccion) =>
+            {
+                int filas = Ejecutar(conexion, transaccion,
+                    "UPDATE admpromociones SET prom_fchfin=DATE_SUB(CURDATE(),INTERVAL 1 DAY) WHERE prom_codigo=@codigo " +
+                    "AND prom_lista=@lista AND prom_fchedes=@desde AND prom_fchfin=@hasta AND prom_canreq=@requerida " +
+                    "AND prom_cantpro=@otorgada",
+                    "@codigo", codigo, "@lista", promocion["prom_lista"], "@desde", promocion["clave_desde"],
+                    "@hasta", promocion["clave_hasta"], "@requerida", promocion["prom_canreq"],
+                    "@otorgada", promocion["prom_cantpro"]);
+
+                if (filas == 0)
+                {
+                    throw new InvalidOperationException("No se encontró la promoción en la base de datos.");
+                }
+
+                RegistrarTraza(conexion, transaccion, usuario, ip, modulo, "Elim", codigo);
+            });
+        }
+
         // Codigo del pais a partir de su nombre; "" si no esta registrado.
         public string CodigoDePais(string nombre)
         {
