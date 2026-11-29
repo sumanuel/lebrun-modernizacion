@@ -106,19 +106,21 @@ r = t.add_run("Estado de avance")
 r.bold = True
 r.font.size = Pt(20)
 r.font.color.rgb = AZUL
-p("Condición de pago, forma de pago, mejoras en facturación y revisión de compras — Sistema Lebrun", color=GRIS, tam=11)
+p("Condición de pago, forma de pago, mejoras en facturación y revisión de compras y productos — Sistema Lebrun", color=GRIS, tam=11)
 p("Fecha: 28/11/2026. Resume lo pedido en las observaciones del cliente del 10/11/2026, en las respuestas posteriores (incluidos los puntos 15 y 16) y en los informes de pruebas del 20/11/2026 y del 27/11/2026, "
-  "además de la revisión de dos pantallas de Compras: lo que ya está hecho, lo que falta y lo que necesita hacer o confirmar el cliente. Las pruebas se hicieron en una copia local de la base de datos (MariaDB) "
+  "además de la revisión de dos pantallas de Compras y de la pantalla de Productos: lo que ya está hecho, lo que falta y lo que necesita hacer o confirmar el cliente. Las pruebas se hicieron en una copia local de la base de datos (MariaDB) "
   "y en una copia de producción de solo lectura; no se probó con una impresora fiscal ni con el servidor de producción.", cursiva=True, color=GRIS, tam=9)
 
 # ---------------- resumen ----------------
 d.add_heading("1. Resumen", 1)
 p("Lo pedido en las observaciones 1 a 16 y en las pruebas del 20/11 y del 27/11 está programado, probado en el ambiente de pruebas e incluido en el instalador Lebrun_Setup_1.2.2_x86.exe, salvo dos puntos del 27/11 "
   "que necesitan una respuesta del cliente (buscar por fecha los precios en dólares y los listados de inventario con costos). Además se revisaron y corrigieron dos pantallas de Compras: la Orden de compra para "
-  "Productos y Otras Cuentas x Pagar, que también tienen un diseño nuevo, como el del Informe de Precios. Lo que queda es aplicarlo en el ambiente del cliente (primero el script de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
+  "Productos y Otras Cuentas x Pagar, que también tienen un diseño nuevo, como el del Informe de Precios. Y a raíz de la consulta sobre el módulo del sistema anterior para cargar productos, se revisó y corrigió la pantalla de Productos: "
+  "el sistema nuevo permite crearlos uno por uno, pero no tiene carga en lote desde Excel (secciones 2.3 y 3.1). Lo que queda es aplicarlo en el ambiente del cliente (primero el script de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
 punto("las versiones anteriores tienen fallas en estas dos pantallas de Compras. Si se cargaron documentos reales con ellas, conviene revisarlos (ver la sección 3.1): la corrección no cambia lo que ya está guardado.", "Importante:")
 punto("el reporte del cuadre de caja ya no sale en blanco; la búsqueda de precios en bolívares por fecha ya trae resultados; en la factura se ve la sigla de la forma de pago; el Informe de Precios muestra el proveedor en el título; "
       "y el Estado de cuentas se puede imprimir.", "Pruebas del 27/11:")
+punto("se corrigió el guardado (podía decir que había guardado sin haberlo hecho) y ya funcionan los botones que no respondían.", "Pantalla de Productos:")
 punto("Una sola tabla de condiciones y formas de pago, con siglas y pantalla de mantenimiento; Contado es el código 07.", "Condición y forma de pago:")
 punto("origen de la venta, tasa de cambio en cada factura, monto cobrado cuando el pago es parcial y estado de cobro (Pagado, Parcial, Pendiente).", "Observaciones 7 a 10:")
 punto("el monto original en dólares o euros se guarda junto con la tasa usada; y hay una pantalla nueva de Estado de cuentas.", "Además:")
@@ -242,12 +244,42 @@ tabla(
     columna_estado=2,
 )
 
+# ---------------- revision de productos ----------------
+d.add_heading("2.3 Revisión de la pantalla de Productos (Inventario > Fichero > Productos)", 2)
+tabla(
+    ["Tema", "Qué pasaba y cómo quedó", "Estado"],
+    [
+        ["Guardar un producto",
+         "Al modificar podía decir «Actualizado correctamente» sin haber guardado (por ejemplo con un apóstrofo). Con un código repetido seguía, decía que lo había creado y agregaba otro proveedor al producto que ya existía; "
+         "el código podía quedar sin los ceros; y al responder «No» al cambio de IVA grababa igual. Ahora solo avisa éxito si grabó; el código se completa a 15 dígitos y se revisa si ya existe, también al salir con Tab; y con «No» no graba. "
+         "En la copia de producción no aparecen altas ni cambios hechos con esta pantalla.", "Hecho"],
+        ["Cambio en la forma de trabajar: el proveedor",
+         "Antes el producto se grababa y después se pedía el proveedor: si ese paso fallaba o se cerraba la ventana, quedaba sin proveedor. Ahora se graba todo junto al confirmar el proveedor. Si se cierra esa ventana, el programa pregunta y vuelve a la ficha sin grabar. "
+         "Al elegir el proveedor se llenan solos el país y la moneda.", "Hecho"],
+        ["Decimales y casillas vacías",
+         "En «Capacidad», 1,5 se grababa como 15, y «Contenido» no aceptaba la coma. Ahora las casillas decimales aceptan coma o punto, con hasta 2 decimales; si una queda vacía, un aviso dice cuál es.", "Hecho"],
+        ["Búsqueda, Imprimir y Eliminar Promociones",
+         "La búsqueda con apóstrofo daba error, Imprimir no hacía nada y Eliminar Promociones fallaba siempre. Ahora la búsqueda funciona; Imprimir muestra la vista previa de la lista que está en pantalla (hasta 200 productos); y Eliminar Promociones "
+         "muestra cada oferta como Activo, Programada o Inactivo. Al eliminar una activa o programada le pone como fecha de fin el día anterior, igual que la pantalla «Off», y la oferta queda en el historial.", "Hecho"],
+        ["Opciones adicionales",
+         "«Precios de Venta» y «Promociones» no hacían nada: ahora abren Cambio de Precio y Off con el producto ya cargado (primero debe tener unidad de medida). El botón «Ubicación Física» se ocultó porque el sistema nuevo no tiene esa pantalla.", "Hecho"],
+    ],
+    [4.2, 10.5, 2.0],
+    columna_estado=2,
+)
+
 # ---------------- pendiente ----------------
 d.add_heading("3. Lo que falta", 1)
 d.add_heading("3.1 Por parte del cliente", 2)
 tabla(
     ["Qué", "Detalle", "Estado"],
     [
+        ["¿Cuál es el módulo del sistema anterior para «cargar productos»?", "El sistema nuevo permite crear productos uno por uno (Inventario > Fichero > Productos). No tiene carga de muchos productos desde Excel, y las opciones «Inventario Inicial» y «Entradas y Salidas» aparecen en el menú pero todavía no tienen pantalla. "
+         "Indicar si se refiere a crear productos, a cargarlos desde Excel o a cargar existencias, con una captura de la pantalla y la ruta del menú.", "Pendiente"],
+        ["Productos: ¿«Eliminar» debe impedirse si el producto tiene existencia?", "Hoy el producto queda inactivo sin ningún aviso, aunque tenga existencia.", "Pendiente"],
+        ["Productos: ¿quién puede cambiar precios y ofertas?", "Desde Productos > Opciones adicionales se abren Cambio de Precio y Off sin revisar los permisos del menú del usuario. Indicar si debe limitarse a quienes tienen esas opciones en su menú.", "Pendiente"],
+        ["Productos: ¿usan «Ubicación Física»?", "El botón se ocultó. Si la usan, habría que hacer esa pantalla.", "Pendiente"],
+        ["Probar la pantalla de Productos", "Crear un producto con su proveedor, modificarlo, asignarle unidad y precio, y eliminar una oferta. La impresión no se envió a una impresora física.", "Pendiente"],
         ["Revisar lo cargado antes en Otras Cuentas x Pagar y en la Orden de compra", "Solo si se usaron con datos reales en una versión anterior. En Otras Cuentas x Pagar: el IVA y la base, las notas de crédito (quedaban sumando a la deuda), la condición de pago y los documentos con apóstrofo (pueden tener contabilidad sin documento). "
          "En las órdenes de compra: las que tenían dos o tres descuentos. La versión nueva no cambia lo ya guardado.", "Pendiente"],
         ["Probar lo corregido el 27/11", "El cuadre de caja en su equipo (con su vista previa), la búsqueda de precios en bolívares por fecha, el Informe de Precios por proveedor, la impresión del Estado de cuentas y las dos pantallas de Compras. La impresión no se envió a una impresora física.", "Pendiente"],
@@ -276,6 +308,7 @@ punto("La factura 000001496756 tiene neto 0,00 y saldo 15.457.956,80; se dejó a
 punto("Si alguna factura ya tiene la tasa grabada con 2 decimales, la conserva así; solo las facturas nuevas la graban con todos sus decimales.")
 punto("No se revisaron los reportes ni todas las pantallas que muestran la tasa; donde se muestra sin formato ahora aparecen todos sus decimales.")
 punto("En Otras Cuentas x Pagar el documento se graba completo o no se graba, pero las retenciones que se generan después con sus botones todavía no se graban de esa forma.")
+punto("En la pantalla de Productos solo se puede asignar una unidad de medida a cada producto, y no se puede eliminar si el producto no tiene precios.")
 
 # ---------------- entrega ----------------
 d.add_heading("4. Entrega e instalación", 1)
@@ -335,8 +368,10 @@ punto("Otras Cuentas x Pagar: se probó en el programa con las tasas de IVA actu
 punto("Diseño nuevo de las dos pantallas de Compras: en Otras Cuentas x Pagar se cargó un documento usando solo el teclado, se guardó en temporal, se modificó, se cerró como definitivo y se consultó. La orden de compra se cargó, se grabó, se vio, se modificó sin que cambien los datos guardados y se imprimió. "
       "También se probaron las lupas de proveedor, tipo y cuenta (Cuentas x Pagar) y de proveedor y producto (orden), y los campos de la nota de crédito. La carga de Cuentas x Pagar se simuló en una pantalla de 1366 x 768. Las retenciones, el pagaré y la nota de crédito completa se probaron antes del cambio de diseño y no se repitieron. "
       "No se probó con el texto de Windows ampliado a más de 100 %.")
+punto("Pantalla de Productos: se probaron en el programa el alta con proveedores en bolívares y en euros, la modificación sin cambios (los datos quedan iguales), fallas provocadas al grabar (no quedó nada a medias), el código repetido, los decimales, la búsqueda con apóstrofo, "
+      "la vista previa de impresión, la unidad, el precio y la oferta desde Opciones adicionales, y la eliminación de ofertas. No se probaron las búsquedas por sub-categoría, alícuota, fabricante y procedencia, la modificación de una unidad ni la facturación de un producto recién creado. Los datos de prueba se borraron.")
 punto("Instalador 1.2.2: se probó como actualización silenciosa de una instalación 1.2.1 en una PC de pruebas (conserva el servidor y la configuración, registra la versión nueva, deja un solo desinstalador y los controles de la impresora fiscal registrados), "
-      "y el programa instalado abre con las dos pantallas de Compras. No se probó en una PC limpia ni con el asistente visible.")
+      "y el programa instalado abre las dos pantallas de Compras y la de Productos (con su vista previa de impresión y sus opciones adicionales). No se probó en una PC limpia ni con el asistente visible.")
 punto("No se probó con MySQL 5.5 real ni con impresora fiscal.")
 
 d.save(RUTA)
