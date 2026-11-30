@@ -160,6 +160,7 @@
     <Compile Include="clases\ParametroContables.cs" />
     <Compile Include="clases\pedidos\AprobacionGerencial.cs" />
     <Compile Include="clases\producto\Etiqueta.cs" />
+    <Compile Include="clases\producto\AjustesInventario.cs" />
     <Compile Include="clases\producto\Productos.cs" />
     <Compile Include="clases\producto\ProductosGrabacion.cs" />
     <Compile Include="clases\proveedores\Proveedores.cs" />
@@ -747,6 +748,13 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="formularios\productos\lbxInformePrecios.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="formularios\productos\ComprobanteAjuste.cs" />
+    <Compile Include="formularios\productos\lbxEntradasSalidas.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="formularios\productos\frmAjusteInventario.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="formularios\facturacion\lbxOrigenesVenta.cs">

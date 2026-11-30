@@ -14,7 +14,9 @@ namespace lebrun.formularios.complementos
         private readonly string columnaCodigo;
 
         // registro y registros: "cliente" / "clientes", "proveedor" / "proveedores". maximo: cuantos se muestran si recortado es verdadero.
-        public SelectorRegistro(DataTable datos, string registro, string registros, string columnaCodigo, string columnaNombre, string columnaRif, bool recortado, int maximo)
+        // tituloTercera: encabezado de la tercera columna cuando no es el RIF. texto: aviso de arriba cuando la lista no viene de una busqueda.
+        public SelectorRegistro(DataTable datos, string registro, string registros, string columnaCodigo, string columnaNombre, string columnaRif, bool recortado, int maximo,
+            string tituloTercera = "RIF", string texto = null)
         {
             this.columnaCodigo = columnaCodigo;
             AutoScaleMode = AutoScaleMode.None;
@@ -29,8 +31,8 @@ namespace lebrun.formularios.complementos
             ClientSize = new Size(640, 420);
 
             Label aviso = new Label();
-            aviso.Text = recortado ? "Hay más de " + maximo + " " + registros + " con ese texto: se muestran los primeros. Escriba más del nombre para acotar."
-                                   : "Hay varios " + registros + " con ese texto. Elija uno (doble clic o Enter).";
+            aviso.Text = texto ?? (recortado ? "Hay más de " + maximo + " " + registros + " con ese texto: se muestran los primeros. Escriba más del nombre para acotar."
+                                             : "Hay varios " + registros + " con ese texto. Elija uno (doble clic o Enter).");
             aviso.ForeColor = recortado ? Negativo : TextoSecundario;
             aviso.SetBounds(14, 10, 612, 34);
 
@@ -47,7 +49,7 @@ namespace lebrun.formularios.complementos
             {
                 ConfigurarColumna(columnaCodigo, "Código", 22);
                 ConfigurarColumna(columnaNombre, "Nombre", 56);
-                ConfigurarColumna(columnaRif, "RIF", 22);
+                ConfigurarColumna(columnaRif, tituloTercera, 22);
             };
             lista.DataSource = datos;
             lista.CellDoubleClick += delegate (object s, DataGridViewCellEventArgs ev) { if (ev.RowIndex >= 0) { Elegir(); } };

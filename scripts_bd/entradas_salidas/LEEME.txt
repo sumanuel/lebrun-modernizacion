@@ -1,0 +1,24 @@
+SCRIPTS DE ENTRADAS Y SALIDAS DE INVENTARIO
+===========================================
+
+Preparan la pantalla nueva «Entradas y Salidas» (Inventario > Transacciones). Se pueden ejecutar mas de una vez sin dañar nada.
+Para MySQL 5.5 y MariaDB.
+
+Carpetas
+  Implementar/   los scripts que se ejecutan, en orden.
+  Revertir/      los que los deshacen, en orden inverso. Solo si hay que volver atras. Los ajustes ya registrados no se borran.
+
+  01_correlativo_ajustes.sql        (base sisadm)  crea DINV en admtipdocpro con el correlativo igual al ultimo numero de ajuste registrado.
+                                    La fila queda sin codigo e inactiva para que no salga en las listas de documentos de proveedor.
+  02_entradas_salidas_menu.sql      (base sysconf) asigna la pantalla a la opcion del menu.
+
+Como se ejecutan:
+    mysql -u usuario -p < Implementar/01_correlativo_ajustes.sql
+    mysql -u usuario -p < Implementar/02_entradas_salidas_menu.sql
+
+Sin el 01 la pantalla no deja registrar ajustes: avisa que falta el correlativo.
+Al registrar un ajuste, la pantalla toma el mayor entre el correlativo y el ultimo ajuste registrado, y le suma 1. Asi no repite un numero
+si ModelSoft registro ajustes despues de ejecutar el script (ModelSoft numera con el ultimo mas uno y no mueve el correlativo).
+Si los dos programas graban en el mismo instante todavia pueden chocar: conviene que los ajustes se registren en uno solo.
+
+La opcion aparece al iniciar sesion. La ven los perfiles que ya la tenian activa; a los demas se les activa desde la pantalla de perfiles.
