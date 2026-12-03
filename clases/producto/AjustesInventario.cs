@@ -181,10 +181,69 @@ namespace lebrun.clases.producto
             return tabla;
         }
 
+        // Transacciones de adminvtran con su estado en esta base (sin fila en adminvtran_estado = activa).
+        private const string SqlTransacciones =
+            "SELECT t.tab_codigo, t.tab_descri, CONCAT(t.tab_codigo, ' ', t.tab_descri) AS texto, IFNULL(e.tab_estatus, '1') AS estatus " +
+            "FROM adminvtran t LEFT JOIN adminvtran_estado e ON e.tab_codigo = t.tab_codigo";
+
+        private static AjusteNoPermitido SinTablaDeEstados()
+        {
+            return new AjusteNoPermitido("Falta la tabla de estados de las transacciones en la base de datos.\n\n" +
+                "Hay que ejecutar el script scripts_bd\\entradas_salidas\\Implementar\\03_transacciones_estado.sql.");
+        }
+
+        private DataTable LeerTransacciones(string filtro)
+        {
+            try
+            {
+                return Leer(SqlTransacciones + filtro + " ORDER BY t.tab_codigo");
+            }
+            catch (MySqlException ex)
+            {
+                if (ex.Number == 1146)      // la tabla no existe
+                {
+                    throw SinTablaDeEstados();
+                }
+                throw;
+            }
+        }
+
+        // Las que se pueden registrar: las que maneja esta pantalla y no estan desactivadas.
         public DataTable Transacciones()
         {
-            return Leer("SELECT tab_codigo, tab_descri, CONCAT(tab_codigo, ' ', tab_descri) AS texto FROM adminvtran WHERE tab_codigo IN (" +
-                        TransaccionesDisponibles + ") ORDER BY tab_codigo");
+            return LeerTransacciones(" WHERE t.tab_codigo IN (" + TransaccionesDisponibles + ") AND IFNULL(e.tab_estatus, '1') = '1'");
+        }
+
+        // Todas, con su estado, para activarlas o desactivarlas.
+        public DataTable TransaccionesConEstado()
+        {
+            return LeerTransacciones("");
+        }
+
+        public static bool EstaEnEstaVersion(string transaccion)
+        {
+            return TransaccionesDisponibles.IndexOf("'" + transaccion + "'", StringComparison.Ordinal) >= 0;
+        }
+
+        // cambios: codigo de transaccion -> queda activa. Se graban juntos, con una traza por cada uno.
+        public void CambiarEstados(IDictionary<string, bool> cambios, string usuario, string ip)
+        {
+            baseDatos.ejecutarTransaccion((conexion, transaccion) =>
+            {
+                DateTime ahora = DateTime.Now;
+                string hora = ahora.ToString("hh:mm:ss", CultureInfo.InvariantCulture) + (ahora.Hour < 12 ? " a.m." : " p.m.");
+                foreach (KeyValuePair<string, bool> cambio in cambios)
+                {
+                    Ejecutar(conexion, transaccion,
+                        "INSERT INTO adminvtran_estado(tab_codigo,tab_estatus) VALUES(@codigo,@estatus) ON DUPLICATE KEY UPDATE tab_estatus=@estatus",
+                        "@codigo", cambio.Key, "@estatus", cambio.Value ? "1" : "0");
+                    Ejecutar(conexion, transaccion,
+                        "INSERT INTO admtrazausuario(trz_codusu,trz_ip,trz_modulo,trz_accion,trz_fchreg,trz_hora,trz_codigo) " +
+                        "VALUES(@usuario,@ip,'Codigo de Transacciones','Modi',@fecha,@hora,@codigo)",
+                        "@usuario", usuario, "@ip", ip, "@fecha", DateTime.Today, "@hora", hora,
+                        "@codigo", cambio.Key + (cambio.Value ? " activada" : " desactivada"));
+                }
+            });
         }
 
         private const string SqlProducto =
@@ -389,9 +448,15 @@ namespace lebrun.clases.producto
                     {
                         throw new AjusteNoPermitido("La cantidad del producto " + linea.Codigo + " debe ser mayor que cero.");
                     }
-                    if (TransaccionesDisponibles.IndexOf("'" + linea.Transaccion + "'", StringComparison.Ordinal) < 0)
+                    if (!EstaEnEstaVersion(linea.Transaccion))
                     {
                         throw new AjusteNoPermitido("La transacción " + linea.Transaccion + " todavía no se puede registrar en esta pantalla.");
+                    }
+                    // pudo desactivarse con la ventana ya abierta
+                    if (Consultar(conexion, transaccion, "SELECT tab_codigo FROM adminvtran_estado WHERE tab_codigo = @codigo AND tab_estatus = '0'",
+                            "@codigo", linea.Transaccion).Rows.Count > 0)
+                    {
+                        throw new AjusteNoPermitido("La transacción " + linea.Transaccion + " está desactivada.");
                     }
 
                     // se lee otra vez, ya bloqueado: pudo cambiar desde que se anoto la linea (una venta, otro ajuste)

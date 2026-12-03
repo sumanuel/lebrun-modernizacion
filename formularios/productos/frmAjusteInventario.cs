@@ -271,7 +271,12 @@ namespace lebrun.formularios.productos
             {
                 cboTransaccion.DisplayMember = "texto";
                 cboTransaccion.ValueMember = "tab_codigo";
-                cboTransaccion.DataSource = ajustes.Transacciones();
+                DataTable transacciones = ajustes.Transacciones();
+                if (transacciones.Rows.Count == 0)
+                {
+                    throw new AjusteNoPermitido("No hay ninguna transacción activa.\n\nSe activan en Inventario > Fichero > Codigo de Transacciones.");
+                }
+                cboTransaccion.DataSource = transacciones;
                 SinTransaccion();
                 txtNumero.Text = ajustes.NumeroProbable();
                 string ultimoCentro, ultimoTrabajador;

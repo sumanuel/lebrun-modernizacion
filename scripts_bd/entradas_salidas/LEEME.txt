@@ -1,7 +1,8 @@
 SCRIPTS DE ENTRADAS Y SALIDAS DE INVENTARIO
 ===========================================
 
-Preparan la pantalla nueva «Entradas y Salidas» (Inventario > Transacciones). Se pueden ejecutar mas de una vez sin dañar nada.
+Preparan la pantalla nueva «Entradas y Salidas» (Inventario > Transacciones) y la de «Codigo de Transacciones» (Inventario > Fichero),
+donde se activan o desactivan las transacciones. Se pueden ejecutar mas de una vez sin dañar nada.
 Para MySQL 5.5 y MariaDB.
 
 Carpetas
@@ -11,12 +12,18 @@ Carpetas
   01_correlativo_ajustes.sql        (base sisadm)  crea DINV en admtipdocpro con el correlativo igual al ultimo numero de ajuste registrado.
                                     La fila queda sin codigo e inactiva para que no salga en las listas de documentos de proveedor.
   02_entradas_salidas_menu.sql      (base sysconf) asigna la pantalla a la opcion del menu.
+  03_transacciones_estado.sql       (base sisadm)  crea adminvtran_estado: las transacciones desactivadas en esta base. Sin filas, todas activas.
+                                    No se agrega la columna a adminvtran porque la pantalla de ModelSoft que graba esa tabla fallaria.
+  04_codigo_transacciones_menu.sql  (base sysconf) asigna la pantalla «Codigo de Transacciones» a su opcion del menu.
 
 Como se ejecutan:
     mysql -u usuario -p < Implementar/01_correlativo_ajustes.sql
     mysql -u usuario -p < Implementar/02_entradas_salidas_menu.sql
+    mysql -u usuario -p < Implementar/03_transacciones_estado.sql
+    mysql -u usuario -p < Implementar/04_codigo_transacciones_menu.sql
 
-Sin el 01 la pantalla no deja registrar ajustes: avisa que falta el correlativo.
+Sin el 01 o el 03 la pantalla no deja registrar ajustes y avisa que script falta.
+Desactivar una transaccion solo afecta al sistema nuevo: ModelSoft la sigue ofreciendo.
 Al registrar un ajuste, la pantalla toma el mayor entre el correlativo y el ultimo ajuste registrado, y le suma 1. Asi no repite un numero
 si ModelSoft registro ajustes despues de ejecutar el script (ModelSoft numera con el ultimo mas uno y no mueve el correlativo).
 Si los dos programas graban en el mismo instante todavia pueden chocar: conviene que los ajustes se registren en uno solo.

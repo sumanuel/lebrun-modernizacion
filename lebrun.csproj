@@ -751,6 +751,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="formularios\productos\ComprobanteAjuste.cs" />
+    <Compile Include="formularios\productos\lbxCodigosTransaccion.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="formularios\productos\lbxEntradasSalidas.cs">
       <SubType>Form</SubType>
     </Compile>
