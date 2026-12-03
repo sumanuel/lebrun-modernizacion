@@ -87,7 +87,7 @@ namespace lebrun.formularios.pedidos
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PED");
             funtxt = new FuncionesTexbox();
             llenarModoPago();
             bancoFac = new Banco();
@@ -137,7 +137,7 @@ namespace lebrun.formularios.pedidos
                 cboTransporte.Enabled = true;
             }
             fac1 = new Factura("PED", referenciaPrincipal.usuarioActual.IpPc);
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PED");
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();

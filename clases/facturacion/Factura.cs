@@ -1019,28 +1019,42 @@ namespace lebrun.clases.facturacion
             databaseConection.cerrarConexion();
         }
 
+        // Maximo de renglones por documento (admtipdoccli.ctd_items). Se recuerda de que tipo se leyo para volver a leer ese mismo al limpiar el
+        // documento: antes, al limpiar, todas las pantallas volvian al de la factura.
+        private string tipoDelMaximoItems = "FAV";
+
         public void obtenerMaximaCantidadItemsFAV() {
-            DataTable dt;
-            sentenciaSql = null;
-            sentenciaSql = "SELECT ctd_items FROM admtipdoccli WHERE ctd_tipo = 'FAV'";
-            dt = databaseConection.fDataTable(sentenciaSql);
-            if (dt.Rows.Count > 0) {
-                this.maximaCantidadDetalles = Convert.ToInt32(dt.Rows[0][0].ToString());
-            }
-            databaseConection.cerrarConexion();
+            maximaCantidadItems("FAV");
         }
 
         public void maximaCantidadItems(string tipo) {
+            tipoDelMaximoItems = tipo;
+            int maximo = leerMaximoItems(tipo);
+            // sin un valor util para ese tipo vale el de la factura; la prefactura ademas se cierra como factura con los mismos renglones,
+            // asi que nunca admite mas que ella
+            if (tipo != "FAV" && (maximo <= 0 || tipo == "PRE")) {
+                int maximoFactura = leerMaximoItems("FAV");
+                if (maximo <= 0 || (maximoFactura > 0 && maximoFactura < maximo)) {
+                    maximo = maximoFactura;
+                }
+            }
+            if (maximo > 0) {
+                this.maximaCantidadDetalles = maximo;
+            }
+        }
+
+        // 0 si el tipo no existe o no tiene el numero.
+        private int leerMaximoItems(string tipo) {
             DataTable dt;
-            sentenciaSql = null;
+            int maximo = 0;
             sentenciaSql = "SELECT ctd_items FROM admtipdoccli WHERE ctd_tipo = '$1'";
-            sentenciaSql= sentenciaSql.Replace("$1",tipo);
+            sentenciaSql = sentenciaSql.Replace("$1", tipo);
             dt = databaseConection.fDataTable(sentenciaSql);
-            if (dt.Rows.Count > 0)
-            {
-                this.maximaCantidadDetalles = Convert.ToInt32(dt.Rows[0][0].ToString());
+            if (dt.Rows.Count > 0) {
+                int.TryParse(dt.Rows[0][0].ToString(), out maximo);
             }
             databaseConection.cerrarConexion();
+            return maximo;
         }
 
         public void limpiarFactura()
@@ -1074,7 +1088,7 @@ namespace lebrun.clases.facturacion
             this.diasPP2 = null;
             this.porcentajePP1 = null;
             this.porcentajePP2 = null;
-            obtenerMaximaCantidadItemsFAV();
+            maximaCantidadItems(tipoDelMaximoItems);
         }
 
 

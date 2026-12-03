@@ -94,7 +94,7 @@ namespace lebrun.formularios.prefactura
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PRE");
             funtxt = new FuncionesTexbox();
             llenarModoPago();
             bancoFac = new Banco();
@@ -143,7 +143,7 @@ namespace lebrun.formularios.prefactura
                 cboTransporte.Enabled = true;
             }
             fac1 = new Factura("PRE", referenciaPrincipal.usuarioActual.IpPc);
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PRE");
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();
