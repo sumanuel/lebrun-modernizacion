@@ -11,8 +11,8 @@ using static lebrun.formularios.gerencial.EstiloGerencial;
 namespace lebrun.formularios.productos
 {
     // Entradas y Salidas de Inventario (Inventario > Transacciones > Entradas y Salidas): los ajustes registrados, del mas reciente al mas
-    // antiguo, con busqueda por numero o por palabra del comentario. Desde aqui se incluye un ajuste nuevo (E001 suma existencia, S001 la resta)
-    // y se imprime el comprobante de cualquiera. Los ajustes no se modifican ni se anulan.
+    // antiguo, con busqueda por numero o por palabra del comentario. Desde aqui se incluye un ajuste nuevo (E001 y S001 suman y restan existencia;
+    // S003 y E003 la pasan a pedido y la devuelven) y se imprime el comprobante de cualquiera. Los ajustes no se modifican ni se anulan.
     public class lbxEntradasSalidas : Form
     {
         private const string TituloVentana = "Entradas y Salidas de Inventario";
@@ -117,7 +117,7 @@ namespace lebrun.formularios.productos
 
             TableLayoutPanel raiz = EstiloCompras.Raiz(62, 82, 0, 26);
             EstiloCompras.Fila(raiz, EstiloCompras.Encabezado(TituloVentana,
-                "Ajustes de inventario registrados. E001 suma y S001 resta existencia. Doble clic en un ajuste para ver su comprobante."), 0, 3);
+                "Ajustes y traslados de inventario registrados. Doble clic en un ajuste para ver su comprobante."), 0, 3);
             EstiloCompras.Fila(raiz, EstiloCompras.Filtros(busqueda, acciones), 1, 0);
             EstiloCompras.Fila(raiz, tarjeta, 2, 1);
             EstiloCompras.Fila(raiz, lblAviso, 3, 2);

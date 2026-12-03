@@ -13,7 +13,7 @@ using static lebrun.formularios.gerencial.EstiloGerencial;
 
 namespace lebrun.formularios.productos
 {
-    // Incluir un ajuste de inventario (E001 y S001): centro de costo, trabajador, comentarios y las lineas de productos.
+    // Incluir un ajuste de inventario (E001, S001, E003 y S003): centro de costo, trabajador, comentarios y las lineas de productos.
     // Se abre desde el listado de Entradas y Salidas. Los codigos se manejan como el del producto en la Consulta Gerencial: se escribe, al dar
     // Enter se completa con ceros y aparece el nombre en verde; la lupa abre la lista para elegir.
     internal sealed class frmAjusteInventario : Form
@@ -110,6 +110,7 @@ namespace lebrun.formularios.productos
             cboTransaccion.DropDownStyle = ComboBoxStyle.DropDownList;
             EstiloCompras.Lista(linea, cboTransaccion, 124, 66, 220);
             cboTransaccion.TabIndex = 2;
+            cboTransaccion.SelectedIndexChanged += delegate { MostrarDatosDelProducto(); };
             EstiloCompras.Rotulo(linea, new Label(), "Unidad", 362, 70);
             SoloLectura(linea, txtUnidad, 412, 66, 70);
             EstiloCompras.Rotulo(linea, new Label(), "Cantidad", 500, 70);
@@ -179,7 +180,8 @@ namespace lebrun.formularios.productos
 
             TableLayoutPanel raiz = EstiloCompras.Raiz(62, 132, 128, 0, 40);
             EstiloCompras.Fila(raiz, EstiloCompras.Encabezado(TituloVentana,
-                "E001 suma y S001 resta existencia. Una vez grabado no se puede modificar ni anular: para corregir se registra otro ajuste."), 0, 4);
+                "E001 suma y S001 resta existencia; S003 pasa de existencia a pedido y E003 devuelve. No se modifica ni se anula: para corregir se registra otro."),
+                0, 4);
             EstiloCompras.Fila(raiz, datos, 1, 0);
             EstiloCompras.Fila(raiz, linea, 2, 1);
             EstiloCompras.Fila(raiz, tarjeta, 3, 2);
@@ -447,9 +449,20 @@ namespace lebrun.formularios.productos
             }
             txtUnidad.Text = producto.Unidad;
             txtCosto.Text = AjustesInventario.CostoDe(producto.CostoPromedio).ToString("N2");
-            decimal conLineas = AjustesInventario.Disponible(producto, documento.Lineas);
-            lblExistencia.Text = "Existencia actual: " + producto.Existencia.ToString("0.##") +
-                (conLineas != producto.Existencia ? "     Con las líneas anotadas: " + conLineas.ToString("0.##") : "");
+            decimal existencia, pedido;
+            AjustesInventario.Saldos(producto, documento.Lineas, out existencia, out pedido);
+            string texto = "Existencia: " + producto.Existencia.ToString("0.##") + "     Pedido: " + producto.Pedido.ToString("0.##");
+            if (existencia != producto.Existencia || pedido != producto.Pedido)
+            {
+                texto += "     Con las líneas anotadas: " + existencia.ToString("0.##") + " y " + pedido.ToString("0.##");
+            }
+            DataRowView transaccion = cboTransaccion.SelectedItem as DataRowView;
+            if (transaccion != null)
+            {
+                string codigo = Convert.ToString(transaccion["tab_codigo"]).Trim();
+                texto += "     ·     " + codigo + " " + AjustesInventario.Efecto(codigo);
+            }
+            lblExistencia.Text = texto;
         }
 
         // ---------------------------------------------------------------- lineas
@@ -536,14 +549,13 @@ namespace lebrun.formularios.productos
 
             DataRowView transaccion = (DataRowView)cboTransaccion.SelectedItem;
             string codigoTransaccion = Convert.ToString(transaccion["tab_codigo"]).Trim();
-            if (!AjustesInventario.EsEntrada(codigoTransaccion))
+            decimal existencia, pedido;
+            AjustesInventario.Saldos(producto, documento.Lineas, out existencia, out pedido);
+            string falta = AjustesInventario.FaltaSaldo(codigoTransaccion, existencia, pedido, cantidad);
+            if (falta != null)
             {
-                decimal disponible = AjustesInventario.Disponible(producto, documento.Lineas);
-                if (cantidad > disponible)
-                {
-                    Aviso("No hay existencia suficiente para la salida: quedan " + disponible.ToString("0.##") + ".", txtCantidad);
-                    return;
-                }
+                Aviso(falta, txtCantidad);
+                return;
             }
 
             LineaAjuste linea = new LineaAjuste();
@@ -603,9 +615,8 @@ namespace lebrun.formularios.productos
             foreach (var grupo in documento.Lineas.GroupBy(l => l.Transaccion + " " + l.TransaccionDescripcion).OrderBy(g => g.Key))
             {
                 int n = grupo.Count();
-                partes.Add(grupo.Key + ": " + n + (n == 1 ? " línea, " : " líneas, ") +
-                    (AjustesInventario.EsEntrada(grupo.First().Transaccion) ? "suma " : "resta ") +
-                    grupo.Sum(l => l.Cantidad).ToString("0.##") + " en total");
+                partes.Add(grupo.Key + ": " + n + (n == 1 ? " línea, " : " líneas, ") + grupo.Sum(l => l.Cantidad).ToString("0.##") +
+                    " en total; " + AjustesInventario.Efecto(grupo.First().Transaccion));
             }
             partes.Add("");
             partes.Add("Una vez grabado no se puede modificar ni anular.");

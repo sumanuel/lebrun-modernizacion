@@ -13,7 +13,7 @@ namespace lebrun.clases.producto
         public string Codigo, Descripcion, Estado, TipoIva, Unidad;
         public bool TieneExistencias;     // tiene su registro en adminv2
         public int Unidades;
-        public decimal Factor, Existencia, CostoPromedio;
+        public decimal Factor, Existencia, Pedido, CostoPromedio;
     }
 
     class LineaAjuste
@@ -40,8 +40,11 @@ namespace lebrun.clases.producto
         public AjusteNoPermitido(string mensaje) : base(mensaje) { }
     }
 
-    // Entradas y Salidas de Inventario, igual que en ModelSoft: la cabecera va en admdocmov, las lineas en adminvmov (tipo de documento DINV) y la
-    // cantidad se suma (E001) o se resta (S001) en adminv2.existencia. No usa ni cambia adminv2.pedido ni los costos del producto.
+    // Entradas y Salidas de Inventario, igual que en ModelSoft: la cabecera va en admdocmov y las lineas en adminvmov (tipo de documento DINV).
+    //   E001 suma y S001 resta adminv2.existencia (ajustes).
+    //   S003 pasa la cantidad de adminv2.existencia a adminv2.pedido y E003 la devuelve de pedido a existencia (pautas del cliente: pedido es lo
+    //   que esta en el almacen). En los dos tiene que quedar algo en el origen: no se puede mover todo.
+    // No cambia los costos del producto.
     // Un ajuste se graba completo en una sola transaccion, o no se graba nada. No se modifica ni se anula: para corregir se registra otro.
     // El numero sale del correlativo DINV de admtipdocpro (ver scripts_bd/entradas_salidas).
     class AjustesInventario
@@ -53,12 +56,58 @@ namespace lebrun.clases.producto
 
         private readonly ConexionBD baseDatos = new ConexionBD();
 
-        // Transacciones que ya se pueden registrar. E000, E002, E003, S000, S002 y S003 quedan para despues.
-        private const string TransaccionesDisponibles = "'E001','S001'";
+        // Transacciones que ya se pueden registrar. E000, E002, S000 y S002 quedan para despues.
+        private const string TransaccionesDisponibles = "'E001','E003','S001','S003'";
+
+        // E003 y S003 mueven cantidades entre existencia y pedido.
+        public const string BajaDelAlmacen = "E003";      // pedido -> existencia
+        public const string SubidaAlAlmacen = "S003";     // existencia -> pedido
+
+        // Regla escrita por el cliente para E003 y S003: el origen no puede ser menor o igual a la cantidad (siempre debe quedar algo).
+        // Si confirma que se puede mover todo, basta con cambiar esto a false.
+        private const bool TrasladoDebeDejarSaldo = true;
 
         public static bool EsEntrada(string transaccion)
         {
             return transaccion != null && transaccion.StartsWith("E", StringComparison.Ordinal);
+        }
+
+        public static bool EsTraslado(string transaccion)
+        {
+            return transaccion == BajaDelAlmacen || transaccion == SubidaAlAlmacen;
+        }
+
+        // Lo que hace la transaccion, en palabras: para la pantalla y la confirmacion.
+        public static string Efecto(string transaccion)
+        {
+            switch (transaccion)
+            {
+                case BajaDelAlmacen: return "pasa de pedido a existencia";
+                case SubidaAlAlmacen: return "pasa de existencia a pedido";
+                default: return EsEntrada(transaccion) ? "suma a existencia" : "resta de existencia";
+            }
+        }
+
+        // Motivo por el que no alcanza el saldo para esa cantidad; null si se puede. existencia y pedido son los saldos antes de la linea.
+        public static string FaltaSaldo(string transaccion, decimal existencia, decimal pedido, decimal cantidad)
+        {
+            if (transaccion == "S001" && cantidad > existencia)
+            {
+                return "No hay existencia suficiente para la salida: hay " + existencia.ToString("0.##") + " y la salida es de " +
+                    cantidad.ToString("0.##") + ".";
+            }
+            if (!EsTraslado(transaccion))
+            {
+                return null;
+            }
+            string origen = transaccion == SubidaAlAlmacen ? "la existencia" : "el pedido";
+            decimal hay = transaccion == SubidaAlAlmacen ? existencia : pedido;
+            if (TrasladoDebeDejarSaldo ? hay > cantidad : hay >= cantidad)
+            {
+                return null;
+            }
+            return "No se puede mover " + cantidad.ToString("0.##") + ": " + origen + " es " + hay.ToString("0.##") +
+                (TrasladoDebeDejarSaldo ? " y tiene que quedar algo." : ".");
         }
 
         // ---------------------------------------------------------------- reglas
@@ -95,18 +144,24 @@ namespace lebrun.clases.producto
             return null;
         }
 
-        // Existencia que quedaria despues de las lineas ya anotadas de ese producto.
-        public static decimal Disponible(ProductoAjuste producto, IEnumerable<LineaAjuste> lineas)
+        // Existencia y pedido que quedarian despues de las lineas ya anotadas de ese producto.
+        public static void Saldos(ProductoAjuste producto, IEnumerable<LineaAjuste> lineas, out decimal existencia, out decimal pedido)
         {
-            decimal disponible = producto.Existencia;
+            existencia = producto.Existencia;
+            pedido = producto.Pedido;
             foreach (LineaAjuste linea in lineas)
             {
-                if (linea.Codigo == producto.Codigo)
+                if (linea.Codigo != producto.Codigo)
                 {
-                    disponible += EsEntrada(linea.Transaccion) ? linea.Cantidad : -linea.Cantidad;
+                    continue;
+                }
+                decimal cambio = EsEntrada(linea.Transaccion) ? linea.Cantidad : -linea.Cantidad;
+                existencia += cambio;
+                if (EsTraslado(linea.Transaccion))
+                {
+                    pedido -= cambio;
                 }
             }
-            return disponible;
         }
 
         // ---------------------------------------------------------------- consultas
@@ -133,7 +188,7 @@ namespace lebrun.clases.producto
         }
 
         private const string SqlProducto =
-            "SELECT i.inv_codigo, i.inv_descri, i.inv_estado, i.inv_iva, i2.inv2_codigo, i2.existencia, i2.cost_prom " +
+            "SELECT i.inv_codigo, i.inv_descri, i.inv_estado, i.inv_iva, i2.inv2_codigo, i2.existencia, i2.pedido, i2.cost_prom " +
             "FROM adminv i LEFT JOIN adminv2 i2 ON i2.inv2_codigo = i.inv_codigo WHERE i.inv_codigo = @codigo";
 
         private const string SqlUnidades = "SELECT ime_undmed, ime_cantid FROM adminvmed WHERE ime_codigo = @codigo";
@@ -152,6 +207,7 @@ namespace lebrun.clases.producto
             producto.TipoIva = Convert.ToString(r["inv_iva"]).Trim();
             producto.TieneExistencias = r["inv2_codigo"] != DBNull.Value;
             producto.Existencia = Numero(r["existencia"]);
+            producto.Pedido = Numero(r["pedido"]);
             producto.CostoPromedio = Numero(r["cost_prom"]);
             producto.Unidades = unidades.Rows.Count;
             if (unidades.Rows.Count > 0)
@@ -348,16 +404,16 @@ namespace lebrun.clases.producto
                     }
 
                     bool entrada = EsEntrada(linea.Transaccion);
-                    // la salida solo se aplica si la existencia alcanza en el momento de restarla
+                    // la cantidad solo se resta si el saldo alcanza en el momento de restarla
                     int filas = Ejecutar(conexion, transaccion,
-                        "UPDATE adminv2 SET existencia = existencia " + (entrada ? "+" : "-") + " @cantidad, fec_ult_aju = @fecha, " +
-                        "ult_refer_aju = @numero, ult_cant_aju = @cantidad WHERE inv2_codigo = @codigo" +
-                        (entrada ? "" : " AND existencia >= @cantidad"),
+                        "UPDATE adminv2 SET " + CambioDeSaldos(linea.Transaccion) + ", fec_ult_aju = @fecha, " +
+                        "ult_refer_aju = @numero, ult_cant_aju = @cantidad WHERE inv2_codigo = @codigo" + CondicionDeSaldo(linea.Transaccion),
                         "@cantidad", linea.Cantidad, "@fecha", documento.Fecha.Date, "@numero", numero, "@codigo", linea.Codigo);
                     if (filas != 1)
                     {
-                        throw new AjusteNoPermitido("No hay existencia suficiente del producto " + linea.Codigo + " " + producto.Descripcion +
-                            ": hay " + producto.Existencia.ToString("0.##") + " y la salida es de " + linea.Cantidad.ToString("0.##") + ".");
+                        throw new AjusteNoPermitido("Producto " + linea.Codigo + " " + producto.Descripcion + ": " +
+                            (FaltaSaldo(linea.Transaccion, producto.Existencia, producto.Pedido, linea.Cantidad) ??
+                             "no se pudieron actualizar sus cantidades."));
                     }
 
                     decimal costo = CostoDe(producto.CostoPromedio);
@@ -400,6 +456,30 @@ namespace lebrun.clases.producto
                 documento.Lineas[i].Costo = costos[i];
             }
             return numero;
+        }
+
+        // Parte del UPDATE de adminv2 que cambia las cantidades.
+        private static string CambioDeSaldos(string transaccion)
+        {
+            switch (transaccion)
+            {
+                case BajaDelAlmacen: return "existencia = existencia + @cantidad, pedido = pedido - @cantidad";
+                case SubidaAlAlmacen: return "existencia = existencia - @cantidad, pedido = IFNULL(pedido, 0) + @cantidad";
+                default: return "existencia = existencia " + (EsEntrada(transaccion) ? "+" : "-") + " @cantidad";
+            }
+        }
+
+        // La misma regla de FaltaSaldo, aplicada por la base en el momento de restar.
+        private static string CondicionDeSaldo(string transaccion)
+        {
+            string comparacion = TrasladoDebeDejarSaldo ? " > " : " >= ";
+            switch (transaccion)
+            {
+                case BajaDelAlmacen: return " AND pedido" + comparacion + "@cantidad";
+                case SubidaAlAlmacen: return " AND existencia" + comparacion + "@cantidad";
+                case "S001": return " AND existencia >= @cantidad";
+                default: return "";
+            }
         }
 
         // ---------------------------------------------------------------- apoyo
