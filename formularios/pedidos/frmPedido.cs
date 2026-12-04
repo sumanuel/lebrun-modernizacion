@@ -566,7 +566,6 @@ namespace lebrun.formularios.pedidos
                                     cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC))
                                     {
                                         productoFactura.CenPromocion = true;
-                                        productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                         asignarCamposProd2();
                                         lblPrecio.Text = "" + productoFactura.mostrarTotalProd();
                                         // lblPrecio ya no se muestra: era el precio mas 8% fijo, un monto que el cliente no entiende
@@ -589,7 +588,6 @@ namespace lebrun.formularios.pedidos
                                     cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC))
                                     {
                                         productoFactura.CenPromocion = true;
-                                        productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                         asignarCamposProd2();
                                         lblPrecio.Text = "" + productoFactura.mostrarTotalProd();
                                         // lblPrecio ya no se muestra: era el precio mas 8% fijo, un monto que el cliente no entiende
@@ -617,7 +615,6 @@ namespace lebrun.formularios.pedidos
                                         {
                                             productoFactura.cargarMutiplos(productoFactura.CodigoProd, "" + dateTimePicker1.Value.Year + "-" + dateTimePicker1.Value.Month + "-" + dateTimePicker1.Value.Day + "",
                                             cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC);
-                                            productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                             productoFactura.CenPromocion = true;
                                             asignarCamposProd2();
                                             //agregarArticulo(-1);
@@ -842,21 +839,12 @@ namespace lebrun.formularios.pedidos
             dataGridView1.Rows[fila].Cells["@mov_impuesto"].Value = "0";
             dataGridView1.Rows[fila].Cells["@mov_cosmon"].Value = precioOriginal;
             dataGridView1.Rows[fila].Cells["@mov_totalmon"].Value = temp;
-            //poner propiedades clase producto si se cambia el precio poner el de la base de datos
-            if (dataGridView1.Rows[fila].Cells["@mov_lista"].Value.ToString().Equals("Z"))
+            //precio de lista, tambien con descuento: el comprobante marca "+" o "-" comparandolo con el precio de venta
+            dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = productoFactura.precioRealProd2(cboUnidad.Text, client1.TipoLista, "Bs", productoFactura.CodigoProd, productoFactura.Iva);
+            if (centinelaConfirmacion && !dataGridView1.Rows[fila].Cells["@mov_lista"].Value.ToString().Equals("Z"))
             {
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = productoFactura.ValorPrecio;
-            }
-            else if (centinelaConfirmacion)
-            {
-                //dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = Convert.ToString(productoFactura.precioRealProd2(cboUnidad.Text, client1.TipoLista, cboDivisa.Text, productoFactura.CodigoProd, productoFactura.Iva)).Replace(",", ".");
                 dataGridView1.Rows[fila].Cells["@mov_itemcomp"].Value = temporalCambioPrecio;
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = "0.00";
                 temporalCambioPrecio = "";
-            }
-            else
-            {
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = "0.00";
             }
             dataGridView1.Rows[fila].Cells["@mov_porciva"].Value = productoFactura.ValorIva;
 

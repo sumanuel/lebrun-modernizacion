@@ -2257,6 +2257,19 @@ namespace lebrun.clases.facturacion
 
 
 
+        //"+" o "-" si el precio del renglon quedo por encima o por debajo de su precio inicial
+        private static string simboloPrecio(DataGridViewRow fila)
+        {
+            decimal precio = Convert.ToDecimal(fila.Cells["@mov_precio"].Value.ToString().Replace(".", ","));
+            decimal precioInicial = Convert.ToDecimal(fila.Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","));
+
+            if (precio > precioInicial)
+                return "+";
+            if (precio < precioInicial)
+                return "-";
+            return "";
+        }
+
         public DataSet rptPedidoM(Clientes cli1, string usuario, Factura fact1, string nombreTransporte, bool centinela)
         {
             DataSet dts = new DataSet();
@@ -2342,18 +2355,7 @@ namespace lebrun.clases.facturacion
                     filaDt2["inv_grados"] = "";
                 }
                 acumulado = acumulado + (Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ",")) * Convert.ToDecimal(filaDt2["@mov_cant"].ToString().Replace(".", ",")));
-                if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) > (Convert.ToDecimal(filaDt2["@mov_precio_ini"].ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "+";
-                }
-                else if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) < (Convert.ToDecimal(fact1.dgvItems.Rows[x].Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "-";
-                }
-                else
-                {
-                    filaDt2["simbolo"] = "";
-                }
+                filaDt2["simbolo"] = simboloPrecio(fact1.dgvItems.Rows[x]);
                 dt2.Rows.Add(filaDt2);
             }
 
@@ -2465,18 +2467,7 @@ namespace lebrun.clases.facturacion
                 filaDt2["@mov_precio"] = fact1.dgvItems.Rows[x].Cells["@mov_precio"].Value.ToString().Replace(",", ".");
                 filaDt2["@mov_desc"] = fact1.dgvItems.Rows[x].Cells["@mov_desc"].Value.ToString().Replace(",", ".");
                 acumulado = acumulado + (Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ",")) * Convert.ToDecimal(filaDt2["@mov_cant"].ToString().Replace(".", ",")));
-                if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) > (Convert.ToDecimal(fact1.dgvItems.Rows[x].Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "+";
-                }
-                else if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) < (Convert.ToDecimal(filaDt2["@mov_precio_ini"].ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "-";
-                }
-                else
-                {
-                    filaDt2["simbolo"] = "";
-                }
+                filaDt2["simbolo"] = simboloPrecio(fact1.dgvItems.Rows[x]);
                 dt2.Rows.Add(filaDt2);
             }
 
