@@ -13,8 +13,9 @@ using static lebrun.formularios.gerencial.EstiloGerencial;
 
 namespace lebrun.formularios.productos
 {
-    // Incluir un ajuste de inventario (E000, E001, E003, S000, S001 y S003): centro de costo, trabajador, comentarios y las lineas de productos.
+    // Incluir un ajuste de inventario (E000, E001, E003, E004, E005, S000, S001 y S003): centro de costo, trabajador, comentarios y las lineas.
     // Con la E000 (entrada de una compra) se escribe ademas el costo de cada producto y, para el documento, el proveedor, la factura y su fecha.
+    // La E004 (ultimo costo) y la E005 (costo promedio) piden solo el costo nuevo, y al grabar la clave de un supervisor.
     // Se abre desde el listado de Entradas y Salidas. Los codigos se manejan como el del producto en la Consulta Gerencial: se escribe, al dar
     // Enter se completa con ceros y aparece el nombre en verde; la lupa abre la lista para elegir.
     internal sealed class frmAjusteInventario : Form
@@ -228,7 +229,7 @@ namespace lebrun.formularios.productos
 
             raiz = EstiloCompras.Raiz(62, AltoDocumento, 128, 0, 40);
             EstiloCompras.Fila(raiz, EstiloCompras.Encabezado(TituloVentana,
-                "E000 entra una compra y cambia el costo, E001 suma, S000 y S001 restan, S003 pasa a pedido y E003 devuelve. No se modifica ni se anula."),
+                "E000 compra, E001 suma, S000 y S001 restan, S003 pasa a pedido, E003 devuelve, E004 y E005 corrigen costos. No se modifica ni se anula."),
                 0, 4);
             EstiloCompras.Fila(raiz, datos, 1, 0);
             EstiloCompras.Fila(raiz, linea, 2, 1);
@@ -299,6 +300,16 @@ namespace lebrun.formularios.productos
         private bool EsCompra()
         {
             return TransaccionElegida() == AjustesInventario.EntradaPorCompra;
+        }
+
+        private bool EsCorreccion()
+        {
+            return AjustesInventario.EsCorreccionDeCosto(TransaccionElegida());
+        }
+
+        private bool TieneCorrecciones()
+        {
+            return documento.Lineas.Any(l => AjustesInventario.EsCorreccionDeCosto(l.Transaccion));
         }
 
         private bool TieneCompras()
@@ -393,10 +404,10 @@ namespace lebrun.formularios.productos
                     Mostrar(lblProveedor, "", false);
                 }
             };
-            // la E000 muestra como queda el costo promedio mientras se escribe
+            // las que cambian un costo muestran como queda mientras se escribe
             EventHandler verPromedio = delegate
             {
-                if (EsCompra())
+                if (EsCompra() || EsCorreccion())
                 {
                     MostrarSaldos();
                 }
@@ -694,9 +705,24 @@ namespace lebrun.formularios.productos
 
         private void MostrarDatosDelProducto()
         {
-            if (EsCompra())
+            // la E004 y la E005 no llevan cantidad
+            if (EsCorreccion())
             {
-                // en la E000 el costo lo escribe el usuario: al pasar a ella se deja en blanco
+                txtCantidad.Clear();
+                txtCantidad.ReadOnly = true;
+                txtCantidad.TabStop = false;
+                txtCantidad.BackColor = CampoFondo;
+            }
+            else
+            {
+                txtCantidad.ReadOnly = false;
+                txtCantidad.TabStop = true;
+                txtCantidad.BackColor = Color.White;
+            }
+            bool seEscribeElCosto = EsCompra() || EsCorreccion();
+            if (seEscribeElCosto)
+            {
+                // en la E000, la E004 y la E005 el costo lo escribe el usuario: al pasar a ellas se deja en blanco
                 if (txtCosto.ReadOnly)
                 {
                     txtCosto.ReadOnly = false;
@@ -719,14 +745,14 @@ namespace lebrun.formularios.productos
                 return;
             }
             txtUnidad.Text = producto.Unidad;
-            if (!EsCompra())
+            if (!seEscribeElCosto)
             {
                 txtCosto.Text = AjustesInventario.Proyectado(producto, documento.Lineas).CostoPromedio.ToString("N2");
             }
             MostrarSaldos();
         }
 
-        // Existencia y pedido del producto escrito, lo que haria la transaccion elegida y, en la E000, como queda el costo promedio.
+        // Existencia y pedido del producto escrito, lo que haria la transaccion elegida y, en las que cambian un costo, como queda.
         private void MostrarSaldos()
         {
             if (producto == null)
@@ -752,6 +778,17 @@ namespace lebrun.formularios.productos
                 if (queda.Existencia < 0m)
                 {
                     texto += "   (en negativo: no se promedia)";
+                }
+            }
+            else if (AjustesInventario.EsCorreccionDeCosto(codigo))
+            {
+                bool ultimo = codigo == AjustesInventario.CorreccionUltimoCosto;
+                decimal costo;
+                texto += "     ·     " + (ultimo ? "Último costo: " : "Costo promedio: ") +
+                    (ultimo ? queda.UltimoCosto : queda.CostoPromedio).ToString("N2");
+                if (LeerNumero(txtCosto.Text, out costo))
+                {
+                    texto += " → " + costo.ToString("N2");
                 }
             }
             else if (codigo != null)
@@ -818,8 +855,9 @@ namespace lebrun.formularios.productos
                 Aviso("Elija la transacción.", cboTransaccion);
                 return;
             }
-            decimal cantidad;
-            if (!LeerNumero(txtCantidad.Text, out cantidad))
+            bool correccion = EsCorreccion();
+            decimal cantidad = 0m;
+            if (!correccion && !LeerNumero(txtCantidad.Text, out cantidad))
             {
                 Aviso("Escriba una cantidad mayor que cero, con un máximo de dos decimales y sin separador de miles.", txtCantidad);
                 return;
@@ -827,9 +865,10 @@ namespace lebrun.formularios.productos
             string codigoTransaccion = TransaccionElegida();
             bool compra = codigoTransaccion == AjustesInventario.EntradaPorCompra;
             decimal costo = 0m;
-            if (compra && !LeerNumero(txtCosto.Text, out costo))
+            if ((compra || correccion) && !LeerNumero(txtCosto.Text, out costo))
             {
-                Aviso("Escriba el costo de la compra: mayor que cero, con un máximo de dos decimales y sin separador de miles.", txtCosto);
+                Aviso("Escriba el costo " + (compra ? "de la compra" : "nuevo") +
+                    ": mayor que cero, con un máximo de dos decimales y sin separador de miles.", txtCosto);
                 return;
             }
             if (documento.Lineas.Count >= AjustesInventario.MaximoLineas)
@@ -868,6 +907,12 @@ namespace lebrun.formularios.productos
                 return;
             }
 
+            if (correccion && costo == (codigoTransaccion == AjustesInventario.CorreccionUltimoCosto ? queda.UltimoCosto : queda.CostoPromedio))
+            {
+                Aviso("Ese ya es el costo del producto.", txtCosto);
+                return;
+            }
+
             LineaAjuste linea = new LineaAjuste();
             linea.Codigo = producto.Codigo;
             linea.Descripcion = producto.Descripcion;
@@ -875,12 +920,12 @@ namespace lebrun.formularios.productos
             linea.TransaccionDescripcion = Convert.ToString(transaccion["tab_descri"]).Trim();
             linea.Unidad = producto.Unidad;
             linea.Cantidad = cantidad;
-            linea.Costo = compra ? costo : queda.CostoPromedio;
+            linea.Costo = compra || correccion ? costo : queda.CostoPromedio;
             leidos[linea.Codigo] = producto;
             documento.Lineas.Add(linea);
 
             grilla.Rows.Add(linea.Codigo, linea.Descripcion, linea.Transaccion + " " + linea.TransaccionDescripcion, linea.Unidad,
-                linea.Cantidad.ToString("0.##"), linea.Costo.ToString("N2"), linea.Total.ToString("N2"));
+                correccion ? "" : linea.Cantidad.ToString("0.##"), linea.Costo.ToString("N2"), linea.Total.ToString("N2"));
             grilla.CurrentCell = grilla.Rows[grilla.Rows.Count - 1].Cells[0];
             Resumen();
 
@@ -916,7 +961,8 @@ namespace lebrun.formularios.productos
             for (int i = 0; i < documento.Lineas.Count; i++)
             {
                 LineaAjuste linea = documento.Lineas[i];
-                if (linea.Transaccion != AjustesInventario.EntradaPorCompra)
+                // el costo de las E000, E004 y E005 es el escrito: no se recalcula
+                if (linea.Transaccion != AjustesInventario.EntradaPorCompra && !AjustesInventario.EsCorreccionDeCosto(linea.Transaccion))
                 {
                     linea.Costo = AjustesInventario.Proyectado(leidos[linea.Codigo], anteriores).CostoPromedio;
                     grilla.Rows[i].Cells["costo"].Value = linea.Costo.ToString("N2");
@@ -945,15 +991,26 @@ namespace lebrun.formularios.productos
             foreach (var grupo in documento.Lineas.GroupBy(l => l.Transaccion + " " + l.TransaccionDescripcion).OrderBy(g => g.Key))
             {
                 int n = grupo.Count();
-                partes.Add(grupo.Key + ": " + n + (n == 1 ? " línea, " : " líneas, ") + grupo.Sum(l => l.Cantidad).ToString("0.##") +
-                    " en total; " + AjustesInventario.Efecto(grupo.First().Transaccion));
+                string transaccion = grupo.First().Transaccion;
+                partes.Add(grupo.Key + ": " + n + (n == 1 ? " línea" : " líneas") +
+                    (AjustesInventario.EsCorreccionDeCosto(transaccion) ? "" : ", " + grupo.Sum(l => l.Cantidad).ToString("0.##") + " en total") +
+                    "; " + AjustesInventario.Efecto(transaccion));
             }
             if (TieneCompras())
             {
                 partes.Add("");
                 partes.Add("Proveedor: " + documento.Proveedor + " " + lblProveedor.Text);
                 partes.Add("Factura " + documento.Factura + " del " + documento.FechaFactura.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+            }
+            if (TieneCompras() || TieneCorrecciones())
+            {
+                partes.Add("");
                 partes.AddRange(CambiosDeCosto(10));
+            }
+            if (TieneCorrecciones())
+            {
+                partes.Add("");
+                partes.Add("Para corregir costos se pedirá la clave de un supervisor.");
             }
             partes.Add("");
             partes.Add("Una vez grabado no se puede modificar ni anular.");
@@ -961,14 +1018,28 @@ namespace lebrun.formularios.productos
             return string.Join("\n", partes.ToArray());
         }
 
-        // Como queda el costo promedio de cada producto con una E000.
+        // Como quedan los costos de cada producto con una E000, una E004 o una E005.
         private IEnumerable<string> CambiosDeCosto(int maximo)
         {
-            List<string> cambios = documento.Lineas.Where(l => l.Transaccion == AjustesInventario.EntradaPorCompra)
-                .Select(l => l.Codigo).Distinct()
-                .Select(c => c + ": costo promedio " + leidos[c].CostoPromedio.ToString("N2") + " → " +
-                             AjustesInventario.Proyectado(leidos[c], documento.Lineas).CostoPromedio.ToString("N2"))
-                .ToList();
+            List<string> cambios = new List<string>();
+            foreach (var grupo in documento.Lineas.GroupBy(l => l.Codigo))
+            {
+                ProductoAjuste antes = leidos[grupo.Key];
+                ProductoAjuste queda = AjustesInventario.Proyectado(antes, documento.Lineas);
+                List<string> partes = new List<string>();
+                if (grupo.Any(l => l.Transaccion == AjustesInventario.EntradaPorCompra || l.Transaccion == AjustesInventario.CorreccionCostoPromedio))
+                {
+                    partes.Add("costo promedio " + antes.CostoPromedio.ToString("N2") + " → " + queda.CostoPromedio.ToString("N2"));
+                }
+                if (grupo.Any(l => l.Transaccion == AjustesInventario.CorreccionUltimoCosto))
+                {
+                    partes.Add("último costo " + antes.UltimoCosto.ToString("N2") + " → " + queda.UltimoCosto.ToString("N2"));
+                }
+                if (partes.Count > 0)
+                {
+                    cambios.Add(grupo.Key + ": " + string.Join(", ", partes.ToArray()));
+                }
+            }
             if (cambios.Count > maximo)
             {
                 int resto = cambios.Count - maximo;
@@ -1029,6 +1100,16 @@ namespace lebrun.formularios.productos
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
                 return;
+            }
+            documento.Supervisor = "";
+            if (TieneCorrecciones())
+            {
+                string supervisor;
+                if (!dlgClaveSupervision.Pedir(this, "Corregir los costos de un producto", out supervisor))
+                {
+                    return;
+                }
+                documento.Supervisor = supervisor;
             }
 
             cmdGrabar.Enabled = false;

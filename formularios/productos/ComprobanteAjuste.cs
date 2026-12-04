@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.Globalization;
 using System.Windows.Forms;
+using lebrun.clases.producto;
 using lebrun.clasesData;
 
 namespace lebrun.formularios.productos
@@ -138,6 +139,12 @@ namespace lebrun.formularios.productos
                 {
                     DataRow r = Lineas.Rows[fila];
                     string producto = Convert.ToString(r["codigo"]).Trim() + "  " + Convert.ToString(r["descripcion"]).Trim();
+                    // en las correcciones de costo la columna Costo lleva el nuevo: debajo del producto va el que habia
+                    bool correccion = AjustesInventario.EsCorreccionDeCosto(Convert.ToString(r["transaccion"]).Trim());
+                    if (correccion)
+                    {
+                        producto += "\nCosto anterior: " + Decimal(r["anterior"]).ToString("0.##");
+                    }
                     float ancho = x[3] - x[2] - 10;
                     float alto = g.MeasureString(producto, fTexto, (int)ancho).Height + 8;
                     // la primera linea de una pagina se imprime aunque sea muy alta, para que la impresion siempre avance
@@ -148,7 +155,7 @@ namespace lebrun.formularios.productos
                     g.DrawString(Convert.ToString(r["almacen"]).Trim(), fTexto, Brushes.Black, x[0] + 8, y);
                     g.DrawString(Convert.ToString(r["transaccion"]).Trim(), fTexto, Brushes.Black, new RectangleF(x[1], y, x[2] - x[1], alto), arribaCentro);
                     g.DrawString(producto, fTexto, Brushes.Black, new RectangleF(x[2] + 6, y, ancho, alto), izquierda);
-                    g.DrawString(Decimal(r["cantidad"]).ToString("0.##"), fTexto, Brushes.Black, new RectangleF(x[3], y, x[4] - x[3], alto), arribaCentro);
+                    g.DrawString(correccion ? "" : Decimal(r["cantidad"]).ToString("0.##"), fTexto, Brushes.Black, new RectangleF(x[3], y, x[4] - x[3], alto), arribaCentro);
                     g.DrawString(Decimal(r["costo"]).ToString("0.##"), fTexto, Brushes.Black, new RectangleF(x[4], y, x[5] - x[4] - 8, alto), derecha);
                     g.DrawString(Decimal(r["total"]).ToString("N2"), fDato, Brushes.Black, new RectangleF(x[5], y, x[6] - x[5] - 6, alto), derecha);
                     for (int i = 1; i < Titulos.Length; i++)

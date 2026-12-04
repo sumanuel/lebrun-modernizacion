@@ -13,11 +13,22 @@ namespace lebrun.formularios.complementos
         private readonly TextBox txtUsuario = new TextBox();
         private readonly TextBox txtClave = new TextBox();
 
+        private string codigoSupervisor = "";
+
         public static bool Pedir(IWin32Window padre, string motivo)
+        {
+            string supervisor;
+            return Pedir(padre, motivo, out supervisor);
+        }
+
+        // supervisor: el codigo del usuario que dio la clave, para dejarlo anotado.
+        public static bool Pedir(IWin32Window padre, string motivo, out string supervisor)
         {
             using (dlgClaveSupervision dialogo = new dlgClaveSupervision(motivo))
             {
-                return dialogo.ShowDialog(padre) == DialogResult.OK;
+                bool autorizado = dialogo.ShowDialog(padre) == DialogResult.OK;
+                supervisor = autorizado ? dialogo.codigoSupervisor : "";
+                return autorizado;
             }
         }
 
@@ -121,6 +132,7 @@ namespace lebrun.formularios.complementos
                     Avisar("El usuario no tiene permiso de supervisión.");
                     return;
                 }
+                codigoSupervisor = (validar.Id ?? "").Trim();
                 DialogResult = DialogResult.OK;
             }
             catch (Exception ex)

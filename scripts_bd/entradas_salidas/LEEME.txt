@@ -4,8 +4,8 @@ SCRIPTS DE ENTRADAS Y SALIDAS DE INVENTARIO
 Preparan la pantalla nueva «Entradas y Salidas» (Inventario > Transacciones) y la de «Codigo de Transacciones» (Inventario > Fichero),
 donde se activan o desactivan las transacciones. Se pueden ejecutar mas de una vez sin dañar nada.
 Para MySQL 5.5 y MariaDB.
-La pantalla registra E000 (entrada de una compra: pide proveedor, factura y costo, y promedia el costo), E001, S000, S001, E003 y S003.
-Esos cambios de la pantalla no necesitan scripts nuevos.
+La pantalla registra E000 (entrada de una compra: pide proveedor, factura y costo, y promedia el costo), E001, S000, S001, E003, S003 y, con
+clave de supervisor, E004 (corrige el ultimo costo) y E005 (corrige el costo promedio).
 
 Carpetas
   Implementar/   los scripts que se ejecutan, en orden.
@@ -17,14 +17,17 @@ Carpetas
   03_transacciones_estado.sql       (base sisadm)  crea adminvtran_estado: las transacciones desactivadas en esta base. Sin filas, todas activas.
                                     No se agrega la columna a adminvtran porque la pantalla de ModelSoft que graba esa tabla fallaria.
   04_codigo_transacciones_menu.sql  (base sysconf) asigna la pantalla «Codigo de Transacciones» a su opcion del menu.
+  05_transacciones_correccion_costo.sql  (base sisadm) crea las transacciones E004 y E005. ModelSoft tambien las mostrara: no usarlas alli
+                                    (las trataria como una entrada de cantidades y sin pedir clave).
 
 Como se ejecutan:
     mysql -u usuario -p < Implementar/01_correlativo_ajustes.sql
     mysql -u usuario -p < Implementar/02_entradas_salidas_menu.sql
     mysql -u usuario -p < Implementar/03_transacciones_estado.sql
     mysql -u usuario -p < Implementar/04_codigo_transacciones_menu.sql
+    mysql -u usuario -p < Implementar/05_transacciones_correccion_costo.sql
 
-Sin el 01 o el 03 la pantalla no deja registrar ajustes y avisa que script falta.
+Sin el 01 o el 03 la pantalla no deja registrar ajustes y avisa que script falta. Sin el 05 no ofrece E004 ni E005.
 Desactivar una transaccion solo afecta al sistema nuevo: ModelSoft la sigue ofreciendo.
 Al registrar un ajuste, la pantalla toma el mayor entre el correlativo y el ultimo ajuste registrado, y le suma 1. Asi no repite un numero
 si ModelSoft registro ajustes despues de ejecutar el script (ModelSoft numera con el ultimo mas uno y no mueve el correlativo).

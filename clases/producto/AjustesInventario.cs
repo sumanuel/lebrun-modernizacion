@@ -13,7 +13,7 @@ namespace lebrun.clases.producto
         public string Codigo, Descripcion, Estado, TipoIva, Unidad;
         public bool TieneExistencias;     // tiene su registro en adminv2
         public int Unidades;
-        public decimal Factor, Existencia, Pedido, CostoPromedio;
+        public decimal Factor, Existencia, Pedido, CostoPromedio, UltimoCosto;
 
         public ProductoAjuste Copia()
         {
@@ -39,6 +39,7 @@ namespace lebrun.clases.producto
         // datos de la compra: solo cuando el documento tiene lineas E000
         public string Proveedor = "", Factura = "";
         public DateTime FechaFactura = DateTime.Today;
+        public string Supervisor = "";      // quien autorizo, cuando el documento corrige costos (E004, E005)
         public readonly List<LineaAjuste> Lineas = new List<LineaAjuste>();
     }
 
@@ -54,7 +55,9 @@ namespace lebrun.clases.producto
     //   E001 suma y S001 resta adminv2.existencia (ajustes).
     //   S003 pasa la cantidad de adminv2.existencia a adminv2.pedido y E003 la devuelve de pedido a existencia (pautas del cliente: pedido es lo
     //   que esta en el almacen). Se puede mover todo, nunca mas de lo que hay.
-    // Salvo E000, las lineas se graban con el costo promedio del producto y no cambian sus costos. Ninguna deja saldos en negativo.
+    //   E004 corrige el ultimo costo y E005 el costo promedio: no llevan cantidad, piden la clave de un supervisor y guardan en el movimiento
+    //   el costo anterior (mov_precio_ini) y el nuevo (mov_costo).
+    // Salvo E000, E004 y E005, las lineas se graban con el costo promedio del producto y no cambian sus costos. Ninguna deja saldos en negativo.
     // Un ajuste se graba completo en una sola transaccion, o no se graba nada. No se modifica ni se anula: para corregir se registra otro.
     // El numero sale del correlativo DINV de admtipdocpro (ver scripts_bd/entradas_salidas).
     class AjustesInventario
@@ -67,10 +70,12 @@ namespace lebrun.clases.producto
         private readonly ConexionBD baseDatos = new ConexionBD();
 
         // Transacciones que ya se pueden registrar. E002 y S002 (transferencia entre almacenes) quedan para despues.
-        private const string TransaccionesDisponibles = "'E000','E001','E003','S000','S001','S003'";
+        private const string TransaccionesDisponibles = "'E000','E001','E003','E004','E005','S000','S001','S003'";
 
         public const string EntradaPorCompra = "E000";
         public const string SalidaInterna = "S000";
+        public const string CorreccionUltimoCosto = "E004";
+        public const string CorreccionCostoPromedio = "E005";
         // E003 y S003 mueven cantidades entre existencia y pedido.
         public const string BajaDelAlmacen = "E003";      // pedido -> existencia
         public const string SubidaAlAlmacen = "S003";     // existencia -> pedido
@@ -78,6 +83,12 @@ namespace lebrun.clases.producto
         public static bool EsEntrada(string transaccion)
         {
             return transaccion != null && transaccion.StartsWith("E", StringComparison.Ordinal);
+        }
+
+        // E004 y E005 cambian un costo y no mueven cantidades.
+        public static bool EsCorreccionDeCosto(string transaccion)
+        {
+            return transaccion == CorreccionUltimoCosto || transaccion == CorreccionCostoPromedio;
         }
 
         public static bool EsTraslado(string transaccion)
@@ -91,6 +102,8 @@ namespace lebrun.clases.producto
             switch (transaccion)
             {
                 case EntradaPorCompra: return "suma a existencia y actualiza el costo";
+                case CorreccionUltimoCosto: return "corrige el último costo";
+                case CorreccionCostoPromedio: return "corrige el costo promedio";
                 case BajaDelAlmacen: return "pasa de pedido a existencia";
                 case SubidaAlAlmacen: return "pasa de existencia a pedido";
                 default: return EsEntrada(transaccion) ? "suma a existencia" : "resta de existencia";
@@ -152,14 +165,14 @@ namespace lebrun.clases.producto
             {
                 return "El producto tiene una unidad de medida con factor distinto de 1: esta pantalla todavía no lo maneja.";
             }
-            if (transaccion != null && transaccion != EntradaPorCompra && producto.CostoPromedio <= 0m)
+            if (transaccion != null && transaccion != EntradaPorCompra && !EsCorreccionDeCosto(transaccion) && producto.CostoPromedio <= 0m)
             {
                 return "El producto no tiene costo promedio: solo admite una entrada " + EntradaPorCompra + ".";
             }
             return null;
         }
 
-        // Como quedarian la existencia, el pedido y el costo promedio despues de las lineas ya anotadas de ese producto.
+        // Como quedarian la existencia, el pedido y los costos despues de las lineas ya anotadas de ese producto.
         public static ProductoAjuste Proyectado(ProductoAjuste producto, IEnumerable<LineaAjuste> lineas)
         {
             ProductoAjuste queda = producto.Copia();
@@ -169,9 +182,20 @@ namespace lebrun.clases.producto
                 {
                     continue;
                 }
+                if (linea.Transaccion == CorreccionUltimoCosto)
+                {
+                    queda.UltimoCosto = linea.Costo;
+                    continue;
+                }
+                if (linea.Transaccion == CorreccionCostoPromedio)
+                {
+                    queda.CostoPromedio = linea.Costo;
+                    continue;
+                }
                 if (linea.Transaccion == EntradaPorCompra)
                 {
                     queda.CostoPromedio = PromedioConCompra(queda.Existencia, queda.CostoPromedio, linea.Cantidad, linea.Costo);
+                    queda.UltimoCosto = linea.Costo;
                 }
                 decimal cambio = EsEntrada(linea.Transaccion) ? linea.Cantidad : -linea.Cantidad;
                 queda.Existencia += cambio;
@@ -266,7 +290,7 @@ namespace lebrun.clases.producto
         }
 
         private const string SqlProducto =
-            "SELECT i.inv_codigo, i.inv_descri, i.inv_estado, i.inv_iva, i2.inv2_codigo, i2.existencia, i2.pedido, i2.cost_prom " +
+            "SELECT i.inv_codigo, i.inv_descri, i.inv_estado, i.inv_iva, i2.inv2_codigo, i2.existencia, i2.pedido, i2.cost_prom, i2.ult_costo " +
             "FROM adminv i LEFT JOIN adminv2 i2 ON i2.inv2_codigo = i.inv_codigo WHERE i.inv_codigo = @codigo";
 
         private const string SqlUnidades = "SELECT ime_undmed, ime_cantid FROM adminvmed WHERE ime_codigo = @codigo";
@@ -287,6 +311,7 @@ namespace lebrun.clases.producto
             producto.Existencia = Numero(r["existencia"]);
             producto.Pedido = Numero(r["pedido"]);
             producto.CostoPromedio = Numero(r["cost_prom"]);
+            producto.UltimoCosto = Numero(r["ult_costo"]);
             producto.Unidades = unidades.Rows.Count;
             if (unidades.Rows.Count > 0)
             {
@@ -421,7 +446,7 @@ namespace lebrun.clases.producto
         public DataTable Lineas(string numero)
         {
             return Leer("SELECT v.mov_codalm AS almacen, v.mov_codtra AS transaccion, v.mov_codigo AS codigo, IFNULL(i.inv_descri, '') AS descripcion, " +
-                        "v.mov_cant AS cantidad, v.mov_costo AS costo, v.mov_total AS total, v.mov_codsuc AS sucursal " +
+                        "v.mov_cant AS cantidad, v.mov_costo AS costo, v.mov_total AS total, v.mov_codsuc AS sucursal, v.mov_precio_ini AS anterior " +
                         "FROM adminvmov v LEFT JOIN adminv i ON i.inv_codigo = v.mov_codigo " +
                         "WHERE v.mov_docume = @numero AND v.mov_tipdoc = 'DINV' ORDER BY v.mov_item", "@numero", numero);
         }
@@ -435,8 +460,8 @@ namespace lebrun.clases.producto
         // ---------------------------------------------------------------- grabacion
 
         // Graba el ajuste completo y devuelve su numero. Si algo falla no queda nada grabado y la excepcion llega a quien llama.
-        // Los costos de documento.Lineas quedan con el valor grabado: el escrito en las E000 y, en las demas, el costo promedio del producto
-        // en ese momento.
+        // Los costos de documento.Lineas quedan con el valor grabado: el escrito en las E000, E004 y E005 y, en las demas, el costo promedio del
+        // producto en ese momento.
         public string Grabar(DocumentoAjuste documento, string usuario, string ip)
         {
             if (documento.Lineas.Count == 0)
@@ -458,6 +483,12 @@ namespace lebrun.clases.producto
                 {
                     throw new AjusteNoPermitido("La entrada " + EntradaPorCompra + " necesita el número de la factura.");
                 }
+            }
+
+            bool conCorrecciones = documento.Lineas.Exists(l => EsCorreccionDeCosto(l.Transaccion));
+            if (conCorrecciones && string.IsNullOrWhiteSpace(documento.Supervisor))
+            {
+                throw new AjusteNoPermitido("La corrección de costos necesita la clave de un supervisor.");
             }
 
             string numero = null;
@@ -495,7 +526,8 @@ namespace lebrun.clases.producto
                 for (int i = 0; i < documento.Lineas.Count; i++)
                 {
                     LineaAjuste linea = documento.Lineas[i];
-                    if (linea.Cantidad <= 0m)
+                    bool correccion = EsCorreccionDeCosto(linea.Transaccion);
+                    if (!correccion && linea.Cantidad <= 0m)
                     {
                         throw new AjusteNoPermitido("La cantidad del producto " + linea.Codigo + " debe ser mayor que cero.");
                     }
@@ -521,38 +553,52 @@ namespace lebrun.clases.producto
 
                     bool entrada = EsEntrada(linea.Transaccion);
                     bool compra = linea.Transaccion == EntradaPorCompra;
-                    if (compra && linea.Costo <= 0m)
+                    if ((compra || correccion) && linea.Costo <= 0m)
                     {
                         throw new AjusteNoPermitido("El costo del producto " + linea.Codigo + " debe ser mayor que cero.");
                     }
-                    decimal costo = compra ? linea.Costo : producto.CostoPromedio;
+                    decimal cantidad = correccion ? 0m : linea.Cantidad;
+                    decimal costo = compra || correccion ? linea.Costo : producto.CostoPromedio;
+                    decimal anterior = 0m;          // solo en las correcciones: el costo que se reemplaza
 
-                    if (compra)
+                    if (correccion)
                     {
-                        // el promedio se calcula con la existencia de antes de sumar la cantidad (el producto esta bloqueado)
+                        bool ultimo_ = linea.Transaccion == CorreccionUltimoCosto;
+                        anterior = ultimo_ ? producto.UltimoCosto : producto.CostoPromedio;
                         Ejecutar(conexion, transaccion,
-                            "UPDATE adminv2 SET cost_prom = @promedio, ult_costo = @costo, ult_provee = @proveedor, fec_ult_compra = @fechaFactura, " +
-                            "ult_refer_compra = @factura, ult_cant_compra = @cantidad WHERE inv2_codigo = @codigo",
-                            "@promedio", PromedioConCompra(producto.Existencia, producto.CostoPromedio, linea.Cantidad, costo), "@costo", costo,
-                            "@proveedor", documento.Proveedor, "@fechaFactura", documento.FechaFactura.Date, "@factura", documento.Factura,
-                            "@cantidad", linea.Cantidad, "@codigo", linea.Codigo);
+                            "UPDATE adminv2 SET " + (ultimo_ ? "ult_costo" : "cost_prom") + " = @costo WHERE inv2_codigo = @codigo",
+                            "@costo", costo, "@codigo", linea.Codigo);
                     }
-
-                    // la cantidad solo se resta si el saldo alcanza en el momento de restarla
-                    int filas = Ejecutar(conexion, transaccion,
-                        "UPDATE adminv2 SET " + CambioDeSaldos(linea.Transaccion) + ", fec_ult_aju = @fecha, " +
-                        "ult_refer_aju = @numero, ult_cant_aju = @cantidad WHERE inv2_codigo = @codigo" + CondicionDeSaldo(linea.Transaccion),
-                        "@cantidad", linea.Cantidad, "@fecha", documento.Fecha.Date, "@numero", numero, "@codigo", linea.Codigo);
-                    if (filas != 1)
+                    else
                     {
-                        throw new AjusteNoPermitido("Producto " + linea.Codigo + " " + producto.Descripcion + ": " +
-                            (FaltaSaldo(linea.Transaccion, producto.Existencia, producto.Pedido, linea.Cantidad) ??
-                             "no se pudieron actualizar sus cantidades."));
+                        if (compra)
+                        {
+                            // el promedio se calcula con la existencia de antes de sumar la cantidad (el producto esta bloqueado)
+                            Ejecutar(conexion, transaccion,
+                                "UPDATE adminv2 SET cost_prom = @promedio, ult_costo = @costo, ult_provee = @proveedor, fec_ult_compra = @fechaFactura, " +
+                                "ult_refer_compra = @factura, ult_cant_compra = @cantidad WHERE inv2_codigo = @codigo",
+                                "@promedio", PromedioConCompra(producto.Existencia, producto.CostoPromedio, cantidad, costo), "@costo", costo,
+                                "@proveedor", documento.Proveedor, "@fechaFactura", documento.FechaFactura.Date, "@factura", documento.Factura,
+                                "@cantidad", cantidad, "@codigo", linea.Codigo);
+                        }
+
+                        // la cantidad solo se resta si el saldo alcanza en el momento de restarla
+                        int filas = Ejecutar(conexion, transaccion,
+                            "UPDATE adminv2 SET " + CambioDeSaldos(linea.Transaccion) + ", fec_ult_aju = @fecha, " +
+                            "ult_refer_aju = @numero, ult_cant_aju = @cantidad WHERE inv2_codigo = @codigo" + CondicionDeSaldo(linea.Transaccion),
+                            "@cantidad", cantidad, "@fecha", documento.Fecha.Date, "@numero", numero, "@codigo", linea.Codigo);
+                        if (filas != 1)
+                        {
+                            throw new AjusteNoPermitido("Producto " + linea.Codigo + " " + producto.Descripcion + ": " +
+                                (FaltaSaldo(linea.Transaccion, producto.Existencia, producto.Pedido, cantidad) ??
+                                 "no se pudieron actualizar sus cantidades."));
+                        }
                     }
 
                     costos[i] = costo;
-                    decimal total = Math.Round(linea.Cantidad * costo, 2, MidpointRounding.AwayFromZero);
-                    string signo = entrada ? "1" : "-1";
+                    decimal total = Math.Round(cantidad * costo, 2, MidpointRounding.AwayFromZero);
+                    // las correcciones no cuentan como entrada ni salida de cantidades
+                    string signo = correccion ? "0" : entrada ? "1" : "-1";
 
                     Ejecutar(conexion, transaccion,
                         "INSERT INTO adminvmov(mov_docaso,mov_tipoaso,mov_cencos,mov_codalm,mov_cdcomp,mov_codcta,mov_codigo,mov_codsuc,mov_codtra," +
@@ -564,12 +610,12 @@ namespace lebrun.clases.producto
                         "' ',@numero,@hora,@item,' ',' ','','','DINV',0,@iva,'I'," +
                         "@unidad,@usuario,@fecha,@fecha,0,@cantidad,@signo,@costo,1,0,0,0," +
                         "@signo,0,0,0,'1',0,@signo,0,0,' ',0,@total," +
-                        "'','',0,0,0,@costo,@total,0,0)",
+                        "'','',0,0,0,@costo,@total,@anterior,0)",
                         "@centro", documento.CentroCosto, "@almacen", codigoAlmacen, "@codigo", linea.Codigo, "@sucursal", sucursal,
                         "@transaccion", linea.Transaccion, "@numero", numero, "@hora", hora,
                         "@item", (i + 1).ToString("000", CultureInfo.InvariantCulture), "@iva", producto.TipoIva, "@unidad", producto.Unidad,
-                        "@usuario", usuario, "@fecha", documento.Fecha.Date, "@cantidad", linea.Cantidad, "@signo", signo, "@costo", costo,
-                        "@total", total);
+                        "@usuario", usuario, "@fecha", documento.Fecha.Date, "@cantidad", cantidad, "@signo", signo, "@costo", costo,
+                        "@total", total, "@anterior", anterior);
                 }
 
                 Ejecutar(conexion, transaccion, "UPDATE admtipdocpro SET tdc_correlativo = @numero WHERE tdc_tipo = 'DINV'", "@numero", numero);
@@ -579,6 +625,16 @@ namespace lebrun.clases.producto
                     "VALUES(@usuario,@ip,@modulo,'Agre',@fecha,@hora,@numero)",
                     "@usuario", usuario, "@ip", ip, "@modulo", ModuloTraza, "@fecha", DateTime.Today,
                     "@hora", hora, "@numero", numero);
+
+                if (conCorrecciones)
+                {
+                    // quien autorizo la correccion de costos
+                    Ejecutar(conexion, transaccion,
+                        "INSERT INTO admtrazausuario(trz_codusu,trz_ip,trz_modulo,trz_accion,trz_fchreg,trz_hora,trz_codigo) " +
+                        "VALUES(@usuario,@ip,@modulo,'Auto',@fecha,@hora,@numero)",
+                        "@usuario", documento.Supervisor, "@ip", ip, "@modulo", ModuloTraza, "@fecha", DateTime.Today,
+                        "@hora", hora, "@numero", numero);
+                }
             });
 
             // solo si todo se grabo
