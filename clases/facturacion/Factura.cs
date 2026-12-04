@@ -1912,6 +1912,8 @@ namespace lebrun.clases.facturacion
             {
                 ivaRD = 0;
             }
+            //el total es el que se graba en dcli_mtoiva
+            ivaTotal = ivaGN + ivaRD;
         }
 
         //public void ActualizarSentenciaCabecerap(Clientes clienteFactura, Vendedor vendedorFactura, string codigoEmpresaActual, string codigoUsuario, string codCaja,
@@ -2964,11 +2966,12 @@ namespace lebrun.clases.facturacion
         public void borrarDetallePre(DataGridView detalles)
         {
             string sentenciaEnviar = null;
-            string[] parametrosEnviar = new string[2];
+            string[] parametrosEnviar = new string[1];
 
-            sentenciaEnviar = "DELETE FROM adminvmovpre WHERE mov_docume =@mov_docume AND mov_tipdoc=@mov_tipdoc;";
+            //todos los renglones del documento, como los carga itemsPre: los que vienen del pedido son PED y los
+            //agregados aqui PRE, y filtrar por tipo dejaba en la base los eliminados
+            sentenciaEnviar = "DELETE FROM adminvmovpre WHERE mov_docume =@mov_docume;";
             parametrosEnviar[0] = "@mov_docume";
-            parametrosEnviar[1] = "@mov_tipdoc";
             databaseConection.insertdataGridViewConNombre(detalles, parametrosEnviar, sentenciaEnviar);
             databaseConection.cerrarConexion();
         }
@@ -3266,15 +3269,17 @@ namespace lebrun.clases.facturacion
             return dt;
         }
 
+        // conservarBultos: no escribe el peso (dcli_cbtnum) ni los bultos (dcli_girnum) que registra la pantalla de bultos.
         public void ActualizarSentenciaCabecerpre(Clientes clienteFactura, Vendedor vendedorFactura, string codigoEmpresaActual, string codigoUsuario, string codCaja,
-                                                                           string cambio, string pagado, string contado)
+                                                                           string cambio, string pagado, string contado, bool conservarBultos = false)
                 {
                     sentenciaSql = null;
 
-                    sentenciaSql = "UPDATE admdocclipre SET dcli_cbtnum ='$dcli_cbtnum', dcli_cencos='$dcli_cencos',dcli_codigo ='$dcli_codigo', " +
+                    sentenciaSql = "UPDATE admdocclipre SET " + (conservarBultos ? "" : "dcli_cbtnum ='$dcli_cbtnum', dcli_girnum='$dcli_girnum', ") +
+                                    "dcli_cencos='$dcli_cencos',dcli_codigo ='$dcli_codigo', " +
                                     "dcli_codmon='$dcli_codmon', dcli_sucursal='$dcli_sucursal', dcli_transpo='$dcli_transpo', dcli_codven='$dcli_codven', " +
                                     "dcli_condic='$dcli_condic', dcli_destino='$dcli_destino',dcli_origen='$dcli_origen', dcli_estado='$dcli_estado', " +
-                                    "dcli_expexp='$dcli_expexp', dcli_facafe='$dcli_facafe', dcli_girnum='$dcli_girnum', dcli_modfis='$dcli_modfis', " +
+                                    "dcli_expexp='$dcli_expexp', dcli_facafe='$dcli_facafe', dcli_modfis='$dcli_modfis', " +
                                     "dcli_numfis='$dcli_numfis', dcli_numgtr='$dcli_numgtr', dcli_plaexp='$dcli_plaexp', dcli_recnum='$dcli_recnum', " +
                                     "dcli_serfis='$dcli_serfis', dcli_succli='$dcli_succli', dcli_tipafe='$dcli_tipafe', " +
                                     "dcli_tiptra='$dcli_tiptra', dcli_zona='$dcli_zona', dcli_anufis='$dcli_anufis', dcli_crerecibo='$1dcli_impreso', " +

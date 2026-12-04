@@ -1347,11 +1347,12 @@ namespace lebrun.formularios.prefactura
             {
                 actualizarCliVen();
                 fac1.ActualizarSentenciaCabecerpre(client1, vende1, referenciaPrincipal.empresaActual.BaseDatosActual, referenciaPrincipal.usuarioActual.Id, referenciaPrincipal.usuarioActual.NumeroCaja, txtCambio.Text,
-                    txtPagado.Text, txtContado.Text);
-                fac1.guardarProntoPagos(fac1);
+                    txtPagado.Text, txtContado.Text, true);
+                //la cabecera se graba antes del pronto pago, que arma otra sentencia sobre la misma variable
                 int valor = fac1.actualizarCabeceraPed();
                 if (valor == -1)
                 {
+                    fac1.guardarProntoPagos(fac1);
                     fac1.borrarDetallePre(this.dataGridView1);
                     fac1.guardarDetallePre(dataGridView1);
                     MessageBox.Show("Documento Modificado Existosamente", "Exito ", MessageBoxButtons.OK, MessageBoxIcon.Information);
