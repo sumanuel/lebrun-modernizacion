@@ -136,6 +136,32 @@ namespace lebrun.clases.vendedores
             return centinela;
         }
 
+        // Carga el vendedor escrito en una pantalla: el que trae el cliente, o uno tecleado sin dar Enter.
+        // Devuelve null si quedo cargado; si no, el aviso a mostrar, y se conserva el vendedor anterior.
+        public string cargarSiEstaActivo(string codigo)
+        {
+            codigo = (codigo ?? "").Trim();
+            if (codigo == "")
+            {
+                return "El vendedor es un campo Obligatorio!!";
+            }
+            if (!existeVendedor(codigo))
+            {
+                long numero;
+                if (!long.TryParse(codigo, out numero) || !existeVendedor(codigo = numero.ToString("0000000000")))
+                {
+                    return "El Vendedor no Existe!!";
+                }
+            }
+            if (!estaActivo(codigo))
+            {
+                return "Debe Seleccionar un vendedor Activo!!";
+            }
+            this.codigoV = codigo;
+            cargarDatosVendedor();
+            return null;
+        }
+
         public string nombreVende(string id)
         {
             string nombre = null;

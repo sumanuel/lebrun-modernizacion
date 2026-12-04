@@ -895,10 +895,9 @@ namespace lebrun.formularios.pedidos
                 return centinela;
             }
 
-            if (txtCodVendedor.Text == "")
+            //antes de agregar el renglon: cada uno graba el codigo del vendedor cargado
+            if (!cargarVendedorEnPantalla())
             {
-                MessageBox.Show("El vendedor es un campo Obligatorio!!", "Error ", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                txtCodVendedor.Focus();
                 centinela = false;
                 return centinela;
             }
@@ -1841,11 +1840,27 @@ namespace lebrun.formularios.pedidos
             groupBox2.Enabled = valor;
         }
 
+        // El vendedor solo se cargaba al dar Enter en su campo: el que trae el cliente quedaba a la vista pero sin cargar.
+        private bool cargarVendedorEnPantalla()
+        {
+            string aviso = vende1.cargarSiEstaActivo(txtCodVendedor.Text);
+            if (aviso != null)
+            {
+                MessageBox.Show(aviso, "Información", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                txtCodVendedor.Focus();
+                return false;
+            }
+            txtCodVendedor.Text = vende1.CodigoV;
+            txtNombreVendedor.Text = vende1.Nombre;
+            client1.Vendedor = vende1.CodigoV;
+            return true;
+        }
+
         private void cmdConfirmarDocumento_Click(object sender, EventArgs e)
         {
             if (dataGridView1.Rows.Count > 0)
             {
-                if (vende1.Status.Equals("Activo"))
+                if (cargarVendedorEnPantalla())
                 {
                     activarCancelarFactura(true);
                     txtContado.Text = txtNeto.Text;
@@ -1854,11 +1869,6 @@ namespace lebrun.formularios.pedidos
                     activarItemsFactura(false);
                     fac1.DireccionEnvio = txtDirEntrega.Text;
                     fac1.NumeroPedido = txtnumCont.Text;
-                }
-                else
-                {
-                    MessageBox.Show("Debe Seleccionar un vendedor Activo!!", "Información", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    txtCodVendedor.Text = vende1.CodigoV;
                 }
             }
             else
