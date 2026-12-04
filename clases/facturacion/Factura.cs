@@ -1019,28 +1019,42 @@ namespace lebrun.clases.facturacion
             databaseConection.cerrarConexion();
         }
 
+        // Maximo de renglones por documento (admtipdoccli.ctd_items). Se recuerda de que tipo se leyo para volver a leer ese mismo al limpiar el
+        // documento: antes, al limpiar, todas las pantallas volvian al de la factura.
+        private string tipoDelMaximoItems = "FAV";
+
         public void obtenerMaximaCantidadItemsFAV() {
-            DataTable dt;
-            sentenciaSql = null;
-            sentenciaSql = "SELECT ctd_items FROM admtipdoccli WHERE ctd_tipo = 'FAV'";
-            dt = databaseConection.fDataTable(sentenciaSql);
-            if (dt.Rows.Count > 0) {
-                this.maximaCantidadDetalles = Convert.ToInt32(dt.Rows[0][0].ToString());
-            }
-            databaseConection.cerrarConexion();
+            maximaCantidadItems("FAV");
         }
 
         public void maximaCantidadItems(string tipo) {
+            tipoDelMaximoItems = tipo;
+            int maximo = leerMaximoItems(tipo);
+            // sin un valor util para ese tipo vale el de la factura; la prefactura ademas se cierra como factura con los mismos renglones,
+            // asi que nunca admite mas que ella
+            if (tipo != "FAV" && (maximo <= 0 || tipo == "PRE")) {
+                int maximoFactura = leerMaximoItems("FAV");
+                if (maximo <= 0 || (maximoFactura > 0 && maximoFactura < maximo)) {
+                    maximo = maximoFactura;
+                }
+            }
+            if (maximo > 0) {
+                this.maximaCantidadDetalles = maximo;
+            }
+        }
+
+        // 0 si el tipo no existe o no tiene el numero.
+        private int leerMaximoItems(string tipo) {
             DataTable dt;
-            sentenciaSql = null;
+            int maximo = 0;
             sentenciaSql = "SELECT ctd_items FROM admtipdoccli WHERE ctd_tipo = '$1'";
-            sentenciaSql= sentenciaSql.Replace("$1",tipo);
+            sentenciaSql = sentenciaSql.Replace("$1", tipo);
             dt = databaseConection.fDataTable(sentenciaSql);
-            if (dt.Rows.Count > 0)
-            {
-                this.maximaCantidadDetalles = Convert.ToInt32(dt.Rows[0][0].ToString());
+            if (dt.Rows.Count > 0) {
+                int.TryParse(dt.Rows[0][0].ToString(), out maximo);
             }
             databaseConection.cerrarConexion();
+            return maximo;
         }
 
         public void limpiarFactura()
@@ -1074,7 +1088,7 @@ namespace lebrun.clases.facturacion
             this.diasPP2 = null;
             this.porcentajePP1 = null;
             this.porcentajePP2 = null;
-            obtenerMaximaCantidadItemsFAV();
+            maximaCantidadItems(tipoDelMaximoItems);
         }
 
 
@@ -1898,6 +1912,8 @@ namespace lebrun.clases.facturacion
             {
                 ivaRD = 0;
             }
+            //el total es el que se graba en dcli_mtoiva
+            ivaTotal = ivaGN + ivaRD;
         }
 
         //public void ActualizarSentenciaCabecerap(Clientes clienteFactura, Vendedor vendedorFactura, string codigoEmpresaActual, string codigoUsuario, string codCaja,
@@ -2243,6 +2259,19 @@ namespace lebrun.clases.facturacion
 
 
 
+        //"+" o "-" si el precio del renglon quedo por encima o por debajo de su precio inicial
+        private static string simboloPrecio(DataGridViewRow fila)
+        {
+            decimal precio = Convert.ToDecimal(fila.Cells["@mov_precio"].Value.ToString().Replace(".", ","));
+            decimal precioInicial = Convert.ToDecimal(fila.Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","));
+
+            if (precio > precioInicial)
+                return "+";
+            if (precio < precioInicial)
+                return "-";
+            return "";
+        }
+
         public DataSet rptPedidoM(Clientes cli1, string usuario, Factura fact1, string nombreTransporte, bool centinela)
         {
             DataSet dts = new DataSet();
@@ -2328,18 +2357,7 @@ namespace lebrun.clases.facturacion
                     filaDt2["inv_grados"] = "";
                 }
                 acumulado = acumulado + (Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ",")) * Convert.ToDecimal(filaDt2["@mov_cant"].ToString().Replace(".", ",")));
-                if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) > (Convert.ToDecimal(filaDt2["@mov_precio_ini"].ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "+";
-                }
-                else if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) < (Convert.ToDecimal(fact1.dgvItems.Rows[x].Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "-";
-                }
-                else
-                {
-                    filaDt2["simbolo"] = "";
-                }
+                filaDt2["simbolo"] = simboloPrecio(fact1.dgvItems.Rows[x]);
                 dt2.Rows.Add(filaDt2);
             }
 
@@ -2451,18 +2469,7 @@ namespace lebrun.clases.facturacion
                 filaDt2["@mov_precio"] = fact1.dgvItems.Rows[x].Cells["@mov_precio"].Value.ToString().Replace(",", ".");
                 filaDt2["@mov_desc"] = fact1.dgvItems.Rows[x].Cells["@mov_desc"].Value.ToString().Replace(",", ".");
                 acumulado = acumulado + (Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ",")) * Convert.ToDecimal(filaDt2["@mov_cant"].ToString().Replace(".", ",")));
-                if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) > (Convert.ToDecimal(fact1.dgvItems.Rows[x].Cells["@mov_precio_ini"].Value.ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "+";
-                }
-                else if ((Convert.ToDecimal(filaDt2["@mov_precio"].ToString().Replace(".", ","))) < (Convert.ToDecimal(filaDt2["@mov_precio_ini"].ToString().Replace(".", ","))))
-                {
-                    filaDt2["simbolo"] = "-";
-                }
-                else
-                {
-                    filaDt2["simbolo"] = "";
-                }
+                filaDt2["simbolo"] = simboloPrecio(fact1.dgvItems.Rows[x]);
                 dt2.Rows.Add(filaDt2);
             }
 
@@ -2959,11 +2966,12 @@ namespace lebrun.clases.facturacion
         public void borrarDetallePre(DataGridView detalles)
         {
             string sentenciaEnviar = null;
-            string[] parametrosEnviar = new string[2];
+            string[] parametrosEnviar = new string[1];
 
-            sentenciaEnviar = "DELETE FROM adminvmovpre WHERE mov_docume =@mov_docume AND mov_tipdoc=@mov_tipdoc;";
+            //todos los renglones del documento, como los carga itemsPre: los que vienen del pedido son PED y los
+            //agregados aqui PRE, y filtrar por tipo dejaba en la base los eliminados
+            sentenciaEnviar = "DELETE FROM adminvmovpre WHERE mov_docume =@mov_docume;";
             parametrosEnviar[0] = "@mov_docume";
-            parametrosEnviar[1] = "@mov_tipdoc";
             databaseConection.insertdataGridViewConNombre(detalles, parametrosEnviar, sentenciaEnviar);
             databaseConection.cerrarConexion();
         }
@@ -3261,15 +3269,17 @@ namespace lebrun.clases.facturacion
             return dt;
         }
 
+        // conservarBultos: no escribe el peso (dcli_cbtnum) ni los bultos (dcli_girnum) que registra la pantalla de bultos.
         public void ActualizarSentenciaCabecerpre(Clientes clienteFactura, Vendedor vendedorFactura, string codigoEmpresaActual, string codigoUsuario, string codCaja,
-                                                                           string cambio, string pagado, string contado)
+                                                                           string cambio, string pagado, string contado, bool conservarBultos = false)
                 {
                     sentenciaSql = null;
 
-                    sentenciaSql = "UPDATE admdocclipre SET dcli_cbtnum ='$dcli_cbtnum', dcli_cencos='$dcli_cencos',dcli_codigo ='$dcli_codigo', " +
+                    sentenciaSql = "UPDATE admdocclipre SET " + (conservarBultos ? "" : "dcli_cbtnum ='$dcli_cbtnum', dcli_girnum='$dcli_girnum', ") +
+                                    "dcli_cencos='$dcli_cencos',dcli_codigo ='$dcli_codigo', " +
                                     "dcli_codmon='$dcli_codmon', dcli_sucursal='$dcli_sucursal', dcli_transpo='$dcli_transpo', dcli_codven='$dcli_codven', " +
                                     "dcli_condic='$dcli_condic', dcli_destino='$dcli_destino',dcli_origen='$dcli_origen', dcli_estado='$dcli_estado', " +
-                                    "dcli_expexp='$dcli_expexp', dcli_facafe='$dcli_facafe', dcli_girnum='$dcli_girnum', dcli_modfis='$dcli_modfis', " +
+                                    "dcli_expexp='$dcli_expexp', dcli_facafe='$dcli_facafe', dcli_modfis='$dcli_modfis', " +
                                     "dcli_numfis='$dcli_numfis', dcli_numgtr='$dcli_numgtr', dcli_plaexp='$dcli_plaexp', dcli_recnum='$dcli_recnum', " +
                                     "dcli_serfis='$dcli_serfis', dcli_succli='$dcli_succli', dcli_tipafe='$dcli_tipafe', " +
                                     "dcli_tiptra='$dcli_tiptra', dcli_zona='$dcli_zona', dcli_anufis='$dcli_anufis', dcli_crerecibo='$1dcli_impreso', " +

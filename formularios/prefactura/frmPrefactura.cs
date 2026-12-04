@@ -94,7 +94,7 @@ namespace lebrun.formularios.prefactura
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PRE");
             funtxt = new FuncionesTexbox();
             llenarModoPago();
             bancoFac = new Banco();
@@ -143,7 +143,7 @@ namespace lebrun.formularios.prefactura
                 cboTransporte.Enabled = true;
             }
             fac1 = new Factura("PRE", referenciaPrincipal.usuarioActual.IpPc);
-            fac1.obtenerMaximaCantidadItemsFAV();
+            fac1.maximaCantidadItems("PRE");
             client1 = new Clientes();
             vende1 = new Vendedor();
             productoFactura = new Producto();
@@ -587,7 +587,6 @@ namespace lebrun.formularios.prefactura
                                         cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC))
                                         {
                                             productoFactura.CenPromocion = true;
-                                            productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                             asignarCamposProd2();
                                             lblPrecio.Text = "" + productoFactura.mostrarTotalProd();
                                             // lblPrecio ya no se muestra: era el precio mas 8% fijo, un monto que el cliente no entiende
@@ -610,7 +609,6 @@ namespace lebrun.formularios.prefactura
                                         cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC))
                                         {
                                             productoFactura.CenPromocion = true;
-                                            productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                             asignarCamposProd2();
                                             lblPrecio.Text = "" + productoFactura.mostrarTotalProd();
                                             // lblPrecio ya no se muestra: era el precio mas 8% fijo, un monto que el cliente no entiende
@@ -638,7 +636,6 @@ namespace lebrun.formularios.prefactura
                                             {
                                                 productoFactura.cargarMutiplos(productoFactura.CodigoProd, "" + dateTimePicker1.Value.Year + "-" + dateTimePicker1.Value.Month + "-" + dateTimePicker1.Value.Day + "",
                                                 cboUnidad.Text, productoFactura.Iva, client1.TipoLista, tempC);
-                                                productoFactura.precioRealProd(cboUnidad.Text, client1.TipoLista, cboTransporte.Text, productoFactura.CodigoProd, productoFactura.Iva);
                                                 productoFactura.CenPromocion = true;
                                                 asignarCamposProd2();
                                                 //agregarArticulo(-1);
@@ -883,21 +880,13 @@ namespace lebrun.formularios.prefactura
             dataGridView1.Rows[fila].Cells["@mov_impuesto"].Value = "0";
             dataGridView1.Rows[fila].Cells["@mov_cosmon"].Value = productoFactura.Precio;
             dataGridView1.Rows[fila].Cells["@mov_totalmon"].Value = temp;
-            //poner propiedades clase producto si se cambia el precio poner el de la base de datos
-            if (dataGridView1.Rows[fila].Cells["@mov_lista"].Value.ToString().Equals("Z"))
+            //precio de lista: el comprobante marca "+" o "-" comparandolo con el precio de venta.
+            //Aqui no hay descuentos, asi que se guarda en todos los renglones
+            dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = productoFactura.precioRealProd2(cboUnidad.Text, client1.TipoLista, "Bs", productoFactura.CodigoProd, productoFactura.Iva);
+            if (centinelaConfirmacion && !dataGridView1.Rows[fila].Cells["@mov_lista"].Value.ToString().Equals("Z"))
             {
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = productoFactura.ValorPrecio;
-            }
-            else if (centinelaConfirmacion)
-            {
-                //dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = Convert.ToString(productoFactura.precioRealProd2(cboUnidad.Text, client1.TipoLista, cboDivisa.Text, productoFactura.CodigoProd, productoFactura.Iva)).Replace(",", ".");
                 dataGridView1.Rows[fila].Cells["@mov_itemcomp"].Value = temporalCambioPrecio;
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = "0.00";
                 temporalCambioPrecio = "";
-            }
-            else
-            {
-                dataGridView1.Rows[fila].Cells["@mov_precio_ini"].Value = "0.00";
             }
             dataGridView1.Rows[fila].Cells["@mov_porciva"].Value = productoFactura.ValorIva;
 
@@ -948,10 +937,9 @@ namespace lebrun.formularios.prefactura
                 return centinela;
             }
 
-            if (txtCodVendedor.Text == "")
+            //antes de agregar el renglon: cada uno graba el codigo del vendedor cargado
+            if (!cargarVendedorEnPantalla())
             {
-                MessageBox.Show("El vendedor es un campo Obligatorio!!", "Error ", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                txtCodVendedor.Focus();
                 centinela = false;
                 return centinela;
             }
@@ -1359,11 +1347,12 @@ namespace lebrun.formularios.prefactura
             {
                 actualizarCliVen();
                 fac1.ActualizarSentenciaCabecerpre(client1, vende1, referenciaPrincipal.empresaActual.BaseDatosActual, referenciaPrincipal.usuarioActual.Id, referenciaPrincipal.usuarioActual.NumeroCaja, txtCambio.Text,
-                    txtPagado.Text, txtContado.Text);
-                fac1.guardarProntoPagos(fac1);
+                    txtPagado.Text, txtContado.Text, true);
+                //la cabecera se graba antes del pronto pago, que arma otra sentencia sobre la misma variable
                 int valor = fac1.actualizarCabeceraPed();
                 if (valor == -1)
                 {
+                    fac1.guardarProntoPagos(fac1);
                     fac1.borrarDetallePre(this.dataGridView1);
                     fac1.guardarDetallePre(dataGridView1);
                     MessageBox.Show("Documento Modificado Existosamente", "Exito ", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1874,11 +1863,27 @@ namespace lebrun.formularios.prefactura
             groupBox2.Enabled = valor;
         }
 
+        // El vendedor solo se cargaba al dar Enter en su campo: el que trae el cliente quedaba a la vista pero sin cargar.
+        private bool cargarVendedorEnPantalla()
+        {
+            string aviso = vende1.cargarSiEstaActivo(txtCodVendedor.Text);
+            if (aviso != null)
+            {
+                MessageBox.Show(aviso, "Información", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                txtCodVendedor.Focus();
+                return false;
+            }
+            txtCodVendedor.Text = vende1.CodigoV;
+            txtNombreVendedor.Text = vende1.Nombre;
+            client1.Vendedor = vende1.CodigoV;
+            return true;
+        }
+
         private void cmdConfirmarDocumento_Click(object sender, EventArgs e)
         {
             if (dataGridView1.Rows.Count > 0)
             {
-                if (vende1.Status.Equals("Activo"))
+                if (cargarVendedorEnPantalla())
                 {
                     activarCancelarFactura(true);
                     txtContado.Text = txtNeto.Text;
@@ -1887,11 +1892,6 @@ namespace lebrun.formularios.prefactura
                     activarItemsFactura(false);
                     fac1.DireccionEnvio = txtDirEntrega.Text;
                     fac1.NumeroPedido = txtnumCont.Text;
-                }
-                else
-                {
-                    MessageBox.Show("Debe Seleccionar un vendedor Activo!!", "Información", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    txtCodVendedor.Text = vende1.CodigoV;
                 }
             }
             else
