@@ -428,7 +428,11 @@ namespace lebrun.formularios.clientesMayor
                 cli1.AuxiliarC = au.CodigoAuxiliar;
             }
 
-            cli1.Transporte = cboTransporte.SelectedValue.ToString();
+            // sin transportes registrados la lista esta vacia y no hay valor que leer
+            if (cboTransporte.SelectedValue != null)
+            {
+                cli1.Transporte = cboTransporte.SelectedValue.ToString();
+            }
 
         }
 
@@ -743,7 +747,11 @@ namespace lebrun.formularios.clientesMayor
                 }
 
                 
-                if ((String.IsNullOrEmpty(cli1.Transporte)))
+                // sin transportes registrados la lista esta vacia: no hay nada que elegir
+                if (cboTransporte.Items.Count == 0)
+                {
+                }
+                else if ((String.IsNullOrEmpty(cli1.Transporte)))
                 {
                     cboTransporte.SelectedIndex = 0;
                 }
@@ -991,7 +999,10 @@ namespace lebrun.formularios.clientesMayor
             cboTransporte.DisplayMember = "trans_des";
             cboTransporte.ValueMember = "trans_cod";
             cboTransporte.DataSource = cli1.cboTransporte();
-            cboTransporte.SelectedIndex = 0;
+            if (cboTransporte.Items.Count > 0)
+            {
+                cboTransporte.SelectedIndex = 0;
+            }
 
             //cbo estado
             cboGeografica.DisplayMember = "est_descri";

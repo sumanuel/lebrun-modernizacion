@@ -211,7 +211,10 @@ namespace lebrun.formularios.pedidos
                         txtRif.Text = client1.Rif;
                         //se asigna divisa
                         //cboTransporte.Items.Add(client1.DivisaCliente);
-                        cboTransporte.SelectedIndex = 0;
+                        if (cboTransporte.Items.Count > 0)
+                        {
+                            cboTransporte.SelectedIndex = 0;
+                        }
                         txtCodVendedor.Text = client1.Vendedor;
                         txtNombreVendedor.Text = vende1.getNombreVen(client1.Vendedor);
                         txtCodVendedor.Focus();
@@ -229,7 +232,11 @@ namespace lebrun.formularios.pedidos
                             txtDirEntrega.Text = client1.DireccionEnvio;
                         }
 
-                        if ((String.IsNullOrEmpty(client1.Transporte)))
+                        // sin transportes registrados la lista esta vacia: no hay nada que elegir
+                        if (cboTransporte.Items.Count == 0)
+                        {
+                        }
+                        else if ((String.IsNullOrEmpty(client1.Transporte)))
                         {
                             cboTransporte.SelectedIndex = 0;
                         }
@@ -2512,7 +2519,11 @@ namespace lebrun.formularios.pedidos
             txtIva.Text = Convert.ToString(fac1.IvaGN + fac1.IvaRD);
             fac1.TotalNeto = fac1.TotalBase + (fac1.IvaGN + fac1.IvaRD);
             
-            if ((String.IsNullOrEmpty(client1.Transporte)))
+            // sin transportes registrados la lista esta vacia: no hay nada que elegir
+            if (cboTransporte.Items.Count == 0)
+            {
+            }
+            else if ((String.IsNullOrEmpty(client1.Transporte)))
             {
                 cboTransporte.SelectedIndex = 0;
             }
