@@ -180,6 +180,8 @@ namespace lebrun.formularios.prefactura
                 frmpre2.cboTransporte.Enabled = false;
                 frmpre2.txtDirEntrega.Enabled = false;
                 this.frmpre2.cargarComboTransporte(documento.ClienteFacturar);
+                this.frmpre2.asignarCondicionPago(documento.ClienteFacturar.CondicionPago);
+                this.frmpre2.restaurarDatosGrabados(documento);
             }
         }
 

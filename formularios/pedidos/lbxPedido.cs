@@ -447,6 +447,7 @@ namespace lebrun.formularios.pedidos
                 frmPed.fac1.CorrelativoInterno = frmPed.txtCorrelativo.Text;
                 frmPed.referenciaLbxPedido = this;
                 this.frmPed.asignarCondicionPago(documento.ClienteFacturar.CondicionPago);
+                this.frmPed.restaurarDatosGrabados(documento);
             }
         }
 

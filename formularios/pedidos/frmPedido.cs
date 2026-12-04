@@ -265,6 +265,31 @@ namespace lebrun.formularios.pedidos
             }
         }
 
+        // Al modificar se vuelve a cargar el cliente, que pone sus datos por omision:
+        // aqui se regresa a lo grabado en el documento
+        public void restaurarDatosGrabados(Factura documento)
+        {
+            // si el vendedor grabado ya no existe o esta inactivo queda el del cliente
+            if (vende1.cargarSiEstaActivo(documento.VendedorFactura.CodigoV) == null)
+            {
+                txtCodVendedor.Text = vende1.CodigoV;
+                txtNombreVendedor.Text = vende1.Nombre;
+                client1.Vendedor = vende1.CodigoV;
+            }
+            if (!string.IsNullOrEmpty((documento.DireccionEnvio ?? "").Trim()))
+            {
+                txtDirEntrega.Text = documento.DireccionEnvio;
+            }
+            DataTable transportes = (DataTable)cboTransporte.DataSource;
+            int indice = transportes.AsEnumerable().ToList().FindIndex(
+                x => x.Field<string>("trans_cod") == documento.TransporteGrabado);
+            if (indice > -1)
+            {
+                cboTransporte.SelectedIndex = indice;
+                client1.Transporte = documento.TransporteGrabado;
+            }
+        }
+
         public void asignarCondicionPago(string cond)
         { 
             DataTable dt = null;

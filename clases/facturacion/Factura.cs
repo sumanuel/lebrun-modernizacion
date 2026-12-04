@@ -283,6 +283,8 @@ namespace lebrun.clases.facturacion
             get { return numeroPedido; }
             set { numeroPedido = value; }
         }
+        //transporte grabado en el documento: ClienteFacturar.Transporte cambia al volver a cargar el cliente
+        public string TransporteGrabado { get; set; }
         public string DireccionEnvio
         {
             get { return direccionEnvio; }
@@ -2215,7 +2217,7 @@ namespace lebrun.clases.facturacion
                 "dcli_tipafe,dcli_tipdoc,dcli_invmon,dcli_baseneta,dcli_descitem, " +
                 "dcli_subbase,doc_impo,TRUNCATE(dcli_cantproduc,0) 'dcli_cantproduc' ,dcli_cosfac_n,dcli_cosfac_i, " +
                 "dcli_base_n,dcli_base_i,dcli_saldo,dcli_subtotal,dcli_ivaRD, " +
-                "dcli_ivaGN, dcli_estado,dcli_numpag,idSistema,dcli_fecha, dcli_mtoiva,dcli_cbtnum,dcli_anufis " +
+                "dcli_ivaGN, dcli_estado,dcli_numpag,idSistema,dcli_fecha, dcli_mtoiva,dcli_cbtnum,dcli_anufis,dcli_transpo " +
                 "FROM admdoccliped WHERE dcli_numero='$1' AND dcli_tipdoc='$@dcli_tipdoc';";
             sentenciaSql = sentenciaSql.Replace("$1", numeroInter);
             sentenciaSql = sentenciaSql.Replace("$@dcli_tipdoc", tipoDoc);
@@ -2253,6 +2255,7 @@ namespace lebrun.clases.facturacion
                 this.ivaTotal = Convert.ToDecimal(dtFactura.Rows[0]["dcli_mtoiva"].ToString());
                 this.codigoRechazo = String.IsNullOrEmpty(dtFactura.Rows[0]["dcli_cbtnum"].ToString()) ? "" : dtFactura.Rows[0]["dcli_cbtnum"].ToString();
                 this.dcli_anufis = String.IsNullOrEmpty(dtFactura.Rows[0]["dcli_anufis"].ToString()) ? "" : dtFactura.Rows[0]["dcli_anufis"].ToString();
+                this.TransporteGrabado = dtFactura.Rows[0]["dcli_transpo"].ToString();
             }
             databaseConection.cerrarConexion();
         }
@@ -3112,6 +3115,7 @@ namespace lebrun.clases.facturacion
             {
                 clientF.Codigo = dtFactura.Rows[0]["dcli_codigo"].ToString();
                 clientF.Transporte = dtFactura.Rows[0]["dcli_transpo"].ToString();
+                this.TransporteGrabado = clientF.Transporte;
                 this.Divisa = dtFactura.Rows[0]["dcli_codmon"].ToString();
                 vend1.CodigoV = dtFactura.Rows[0]["dcli_codven"].ToString();
                 clientF.CondicionPago = dtFactura.Rows[0]["dcli_condic"].ToString();

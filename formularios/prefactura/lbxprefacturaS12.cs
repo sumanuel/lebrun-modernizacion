@@ -221,6 +221,7 @@ namespace lebrun.formularios.prefactura
 
                 
                 this.frmpre2.asignarCondicionPago(documento.ClienteFacturar.CondicionPago);
+                this.frmpre2.restaurarDatosGrabados(documento);
             }
         }
 
