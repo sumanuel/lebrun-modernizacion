@@ -405,15 +405,15 @@ namespace lebrun.formularios.productos
                 }
             };
             // las que cambian un costo muestran como queda mientras se escribe
-            EventHandler verPromedio = delegate
+            EventHandler verCosto = delegate
             {
                 if (EsCompra() || EsCorreccion())
                 {
                     MostrarSaldos();
                 }
             };
-            txtCantidad.TextChanged += verPromedio;
-            txtCosto.TextChanged += verPromedio;
+            txtCantidad.TextChanged += verCosto;
+            txtCosto.TextChanged += verCosto;
             txtProducto.TextChanged += delegate
             {
                 if (producto != null && txtProducto.Text != producto.Codigo)
@@ -767,25 +767,13 @@ namespace lebrun.formularios.productos
                 texto += "     Con las líneas anotadas: " + queda.Existencia.ToString("0.##") + " y " + queda.Pedido.ToString("0.##");
             }
             string codigo = TransaccionElegida();
-            if (codigo == AjustesInventario.EntradaPorCompra)
+            if (codigo == AjustesInventario.EntradaPorCompra || AjustesInventario.EsCorreccionDeCosto(codigo))
             {
-                decimal cantidad, costo;
-                texto += "     ·     Costo promedio: " + queda.CostoPromedio.ToString("N2");
-                if (LeerNumero(txtCantidad.Text, out cantidad) && LeerNumero(txtCosto.Text, out costo))
-                {
-                    texto += " → " + AjustesInventario.PromedioConCompra(queda.Existencia, queda.CostoPromedio, cantidad, costo).ToString("N2");
-                }
-                if (queda.Existencia < 0m)
-                {
-                    texto += "   (en negativo: no se promedia)";
-                }
-            }
-            else if (AjustesInventario.EsCorreccionDeCosto(codigo))
-            {
-                bool ultimo = codigo == AjustesInventario.CorreccionUltimoCosto;
+                // la E000 y la E004 cambian el ultimo costo; la E005, el promedio
+                bool promedio = codigo == AjustesInventario.CorreccionCostoPromedio;
                 decimal costo;
-                texto += "     ·     " + (ultimo ? "Último costo: " : "Costo promedio: ") +
-                    (ultimo ? queda.UltimoCosto : queda.CostoPromedio).ToString("N2");
+                texto += "     ·     " + (promedio ? "Costo promedio: " : "Último costo: ") +
+                    (promedio ? queda.CostoPromedio : queda.UltimoCosto).ToString("N2");
                 if (LeerNumero(txtCosto.Text, out costo))
                 {
                     texto += " → " + costo.ToString("N2");
@@ -954,7 +942,7 @@ namespace lebrun.formularios.productos
             Resumen();
         }
 
-        // Al quitar una E000 cambia el costo promedio con el que quedan las lineas siguientes de ese producto.
+        // Al quitar una E005 cambia el costo promedio con el que quedan las lineas siguientes de ese producto.
         private void RecalcularCostos()
         {
             List<LineaAjuste> anteriores = new List<LineaAjuste>();
@@ -1027,11 +1015,11 @@ namespace lebrun.formularios.productos
                 ProductoAjuste antes = leidos[grupo.Key];
                 ProductoAjuste queda = AjustesInventario.Proyectado(antes, documento.Lineas);
                 List<string> partes = new List<string>();
-                if (grupo.Any(l => l.Transaccion == AjustesInventario.EntradaPorCompra || l.Transaccion == AjustesInventario.CorreccionCostoPromedio))
+                if (grupo.Any(l => l.Transaccion == AjustesInventario.CorreccionCostoPromedio))
                 {
                     partes.Add("costo promedio " + antes.CostoPromedio.ToString("N2") + " → " + queda.CostoPromedio.ToString("N2"));
                 }
-                if (grupo.Any(l => l.Transaccion == AjustesInventario.CorreccionUltimoCosto))
+                if (grupo.Any(l => l.Transaccion == AjustesInventario.EntradaPorCompra || l.Transaccion == AjustesInventario.CorreccionUltimoCosto))
                 {
                     partes.Add("último costo " + antes.UltimoCosto.ToString("N2") + " → " + queda.UltimoCosto.ToString("N2"));
                 }

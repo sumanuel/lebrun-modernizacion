@@ -50,7 +50,8 @@ namespace lebrun.clases.producto
     }
 
     // Entradas y Salidas de Inventario, igual que en ModelSoft: la cabecera va en admdocmov y las lineas en adminvmov (tipo de documento DINV).
-    //   E000 entra una compra: suma adminv2.existencia con el costo que se escribe, promedia el costo y deja los datos de la ultima compra.
+    //   E000 entra una compra: suma adminv2.existencia con el costo que se escribe y deja el ultimo costo y los datos de la ultima compra.
+    //   El costo promedio no se recalcula: falta que el cliente indique como se calcula (la version con promedio esta en el commit 0248c0e).
     //   S000 resta existencia (para corregir una entrada mal cargada). No cambia costos.
     //   E001 suma y S001 resta adminv2.existencia (ajustes).
     //   S003 pasa la cantidad de adminv2.existencia a adminv2.pedido y E003 la devuelve de pedido a existencia (pautas del cliente: pedido es lo
@@ -101,7 +102,7 @@ namespace lebrun.clases.producto
         {
             switch (transaccion)
             {
-                case EntradaPorCompra: return "suma a existencia y actualiza el costo";
+                case EntradaPorCompra: return "suma a existencia y actualiza el último costo";
                 case CorreccionUltimoCosto: return "corrige el último costo";
                 case CorreccionCostoPromedio: return "corrige el costo promedio";
                 case BajaDelAlmacen: return "pasa de pedido a existencia";
@@ -133,20 +134,8 @@ namespace lebrun.clases.producto
 
         // ---------------------------------------------------------------- reglas
 
-        // Costo promedio que queda despues de una E000 (formula del cliente):
-        // (existencia x costo promedio + cantidad x costo de la compra) / (existencia + cantidad).
-        // Con la existencia en negativo no se promedia: queda el costo de la compra.
-        public static decimal PromedioConCompra(decimal existencia, decimal costoPromedio, decimal cantidad, decimal costo)
-        {
-            if (existencia < 0m || existencia + cantidad <= 0m)
-            {
-                return costo;
-            }
-            return Math.Round((existencia * costoPromedio + cantidad * costo) / (existencia + cantidad), 2, MidpointRounding.AwayFromZero);
-        }
-
         // Motivo por el que no se le puede registrar un ajuste al producto; null si se puede.
-        // transaccion null: todavia no se eligio, asi que no se mira el costo (la E000 no necesita que ya tenga uno).
+        // transaccion null: todavia no se eligio, asi que no se mira el costo (las E000, E004 y E005 no necesitan que ya tenga uno).
         public static string Impedimento(ProductoAjuste producto, string transaccion)
         {
             if (!string.Equals(producto.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
@@ -167,7 +156,8 @@ namespace lebrun.clases.producto
             }
             if (transaccion != null && transaccion != EntradaPorCompra && !EsCorreccionDeCosto(transaccion) && producto.CostoPromedio <= 0m)
             {
-                return "El producto no tiene costo promedio: solo admite una entrada " + EntradaPorCompra + ".";
+                return "El producto no tiene costo promedio: solo admite " + EntradaPorCompra + ", " + CorreccionUltimoCosto + " y " +
+                    CorreccionCostoPromedio + " (con la " + CorreccionCostoPromedio + " se le pone).";
             }
             return null;
         }
@@ -194,7 +184,6 @@ namespace lebrun.clases.producto
                 }
                 if (linea.Transaccion == EntradaPorCompra)
                 {
-                    queda.CostoPromedio = PromedioConCompra(queda.Existencia, queda.CostoPromedio, linea.Cantidad, linea.Costo);
                     queda.UltimoCosto = linea.Costo;
                 }
                 decimal cambio = EsEntrada(linea.Transaccion) ? linea.Cantidad : -linea.Cantidad;
@@ -573,11 +562,10 @@ namespace lebrun.clases.producto
                     {
                         if (compra)
                         {
-                            // el promedio se calcula con la existencia de antes de sumar la cantidad (el producto esta bloqueado)
                             Ejecutar(conexion, transaccion,
-                                "UPDATE adminv2 SET cost_prom = @promedio, ult_costo = @costo, ult_provee = @proveedor, fec_ult_compra = @fechaFactura, " +
+                                "UPDATE adminv2 SET ult_costo = @costo, ult_provee = @proveedor, fec_ult_compra = @fechaFactura, " +
                                 "ult_refer_compra = @factura, ult_cant_compra = @cantidad WHERE inv2_codigo = @codigo",
-                                "@promedio", PromedioConCompra(producto.Existencia, producto.CostoPromedio, cantidad, costo), "@costo", costo,
+                                "@costo", costo,
                                 "@proveedor", documento.Proveedor, "@fechaFactura", documento.FechaFactura.Date, "@factura", documento.Factura,
                                 "@cantidad", cantidad, "@codigo", linea.Codigo);
                         }

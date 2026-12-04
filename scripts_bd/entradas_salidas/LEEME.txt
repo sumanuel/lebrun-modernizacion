@@ -4,8 +4,8 @@ SCRIPTS DE ENTRADAS Y SALIDAS DE INVENTARIO
 Preparan la pantalla nueva «Entradas y Salidas» (Inventario > Transacciones) y la de «Codigo de Transacciones» (Inventario > Fichero),
 donde se activan o desactivan las transacciones. Se pueden ejecutar mas de una vez sin dañar nada.
 Para MySQL 5.5 y MariaDB.
-La pantalla registra E000 (entrada de una compra: pide proveedor, factura y costo, y promedia el costo), E001, S000, S001, E003, S003 y, con
-clave de supervisor, E004 (corrige el ultimo costo) y E005 (corrige el costo promedio).
+La pantalla registra E000 (entrada de una compra: pide proveedor, factura y costo, y actualiza el ultimo costo; por ahora no recalcula el
+costo promedio), E001, S000, S001, E003, S003 y, con clave de supervisor, E004 (corrige el ultimo costo) y E005 (corrige el costo promedio).
 
 Carpetas
   Implementar/   los scripts que se ejecutan, en orden.
