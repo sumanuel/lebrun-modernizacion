@@ -13,12 +13,16 @@ using static lebrun.formularios.gerencial.EstiloGerencial;
 
 namespace lebrun.formularios.productos
 {
-    // Incluir un ajuste de inventario (E001, S001, E003 y S003): centro de costo, trabajador, comentarios y las lineas de productos.
+    // Incluir un ajuste de inventario (E000, E001, E003, S000, S001 y S003): centro de costo, trabajador, comentarios y las lineas de productos.
+    // Con la E000 (entrada de una compra) se escribe ademas el costo de cada producto y, para el documento, el proveedor, la factura y su fecha.
     // Se abre desde el listado de Entradas y Salidas. Los codigos se manejan como el del producto en la Consulta Gerencial: se escribe, al dar
     // Enter se completa con ceros y aparece el nombre en verde; la lupa abre la lista para elegir.
     internal sealed class frmAjusteInventario : Form
     {
         private const string TituloVentana = "Incluir ajuste de inventario";
+        private const int MaximoProveedores = 100;
+        private const int AltoDocumento = 132;
+        private const int AltoDocumentoConCompra = 164;
 
         private readonly AjustesInventario ajustes;
         private readonly string usuario;
@@ -47,6 +51,22 @@ namespace lebrun.formularios.productos
         private readonly Button cmdGrabar = new Button();
         private readonly Button cmdCancelar = new Button();
         private readonly Label lblResumen = new Label();
+
+        // datos de la compra (E000)
+        private readonly Label rotuloProveedor = new Label();
+        private readonly TextBox txtProveedor = new TextBox();
+        private readonly Button cmdProveedor = new Button();
+        private readonly Label lblProveedor = new Label();
+        private readonly Label rotuloFactura = new Label();
+        private readonly TextBox txtFactura = new TextBox();
+        private readonly Label rotuloFechaFactura = new Label();
+        private readonly DateTimePicker dtpFechaFactura = new DateTimePicker();
+        private TableLayoutPanel raiz;
+        private string proveedor;                 // codigo comprobado; null = sin elegir
+        private bool resolviendoProveedor;
+        private string textoDescartado;           // texto cuya lista de proveedores se cerro sin elegir
+        // ultima lectura de cada producto anotado, para recalcular los costos al quitar una linea
+        private readonly Dictionary<string, ProductoAjuste> leidos = new Dictionary<string, ProductoAjuste>();
 
         private readonly DocumentoAjuste documento = new DocumentoAjuste();
         private ProductoAjuste producto;          // el producto escrito, si existe y admite ajustes
@@ -82,8 +102,12 @@ namespace lebrun.formularios.productos
             ShowInTaskbar = false;
             EstiloCompras.PrepararVentana(this, new Size(1000, 660));
 
-            Panel datos = EstiloCompras.Lienzo(980, 132, true);
+            Panel datos = EstiloCompras.Lienzo(980, AltoDocumento, true);
             EstiloCompras.TituloDeLienzo(datos, "Documento");
+            // este panel cambia de alto con la fila de la compra: el titulo se ancla arriba para que no se corra
+            Control titulo = datos.Controls[datos.Controls.Count - 1];
+            titulo.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            titulo.Top = 4;
             CampoCodigo(datos, "Centro de costo", txtCentro, lblCentro, 34, 110, 10, ElegirCentro, ResolverCentro, 0);
             CampoCodigo(datos, "Trabajador", txtTrabajador, lblTrabajador, 64, 110, 10, ElegirTrabajador, ResolverTrabajador, 2);
             EstiloCompras.Rotulo(datos, new Label(), "Comentarios", 14, 100);
@@ -101,6 +125,7 @@ namespace lebrun.formularios.productos
             dtpFecha.Format = DateTimePickerFormat.Short;
             EstiloCompras.Poner(datos, dtpFecha, 820, 64, 140);
             dtpFecha.TabIndex = 6;
+            ArmarDatosDeCompra(datos);
 
             Panel linea = EstiloCompras.Lienzo(980, 128, true);
             EstiloCompras.TituloDeLienzo(linea, "Producto");
@@ -110,7 +135,11 @@ namespace lebrun.formularios.productos
             cboTransaccion.DropDownStyle = ComboBoxStyle.DropDownList;
             EstiloCompras.Lista(linea, cboTransaccion, 124, 66, 220);
             cboTransaccion.TabIndex = 2;
-            cboTransaccion.SelectedIndexChanged += delegate { MostrarDatosDelProducto(); };
+            cboTransaccion.SelectedIndexChanged += delegate
+            {
+                MostrarDatosDeCompra();
+                MostrarDatosDelProducto();
+            };
             EstiloCompras.Rotulo(linea, new Label(), "Unidad", 362, 70);
             SoloLectura(linea, txtUnidad, 412, 66, 70);
             EstiloCompras.Rotulo(linea, new Label(), "Cantidad", 500, 70);
@@ -118,21 +147,40 @@ namespace lebrun.formularios.productos
             txtCantidad.MaxLength = 10;
             txtCantidad.TextAlign = HorizontalAlignment.Right;
             txtCantidad.TabIndex = 3;
-            txtCantidad.KeyPress += SoloCantidad;
+            txtCantidad.KeyPress += SoloNumero;
             txtCantidad.KeyDown += delegate (object s, KeyEventArgs ev)
             {
                 if (ev.KeyCode == Keys.Enter)
                 {
                     ev.SuppressKeyPress = true;
-                    Agregar();
+                    // en la E000 falta el costo
+                    if (EsCompra())
+                    {
+                        txtCosto.Focus();
+                    }
+                    else
+                    {
+                        Agregar();
+                    }
                 }
             };
             EstiloCompras.Rotulo(linea, new Label(), "Costo", 680, 70);
             SoloLectura(linea, txtCosto, 722, 66, 120);
             txtCosto.TextAlign = HorizontalAlignment.Right;
+            txtCosto.MaxLength = 14;
+            txtCosto.TabIndex = 4;
+            txtCosto.KeyPress += SoloNumero;
+            txtCosto.KeyDown += delegate (object s, KeyEventArgs ev)
+            {
+                if (ev.KeyCode == Keys.Enter && !txtCosto.ReadOnly)
+                {
+                    ev.SuppressKeyPress = true;
+                    Agregar();
+                }
+            };
             EstiloCompras.Poner(linea, cmdAgregar, 860, 64, 100, 28);
             EstiloCompras.Boton(cmdAgregar, "Agregar", true);
-            cmdAgregar.TabIndex = 4;
+            cmdAgregar.TabIndex = 5;
             cmdAgregar.Click += delegate { Agregar(); };
             lblExistencia.AutoSize = true;
             lblExistencia.Font = new Font(Fuente, 9.5F, FontStyle.Bold);
@@ -178,9 +226,9 @@ namespace lebrun.formularios.productos
             EstiloCompras.Boton(cmdCancelar, "Cancelar", false);
             cmdCancelar.Click += delegate { Close(); };
 
-            TableLayoutPanel raiz = EstiloCompras.Raiz(62, 132, 128, 0, 40);
+            raiz = EstiloCompras.Raiz(62, AltoDocumento, 128, 0, 40);
             EstiloCompras.Fila(raiz, EstiloCompras.Encabezado(TituloVentana,
-                "E001 suma y S001 resta existencia; S003 pasa de existencia a pedido y E003 devuelve. No se modifica ni se anula: para corregir se registra otro."),
+                "E000 entra una compra y cambia el costo, E001 suma, S000 y S001 restan, S003 pasa a pedido y E003 devuelve. No se modifica ni se anula."),
                 0, 4);
             EstiloCompras.Fila(raiz, datos, 1, 0);
             EstiloCompras.Fila(raiz, linea, 2, 1);
@@ -188,6 +236,85 @@ namespace lebrun.formularios.productos
             EstiloCompras.Fila(raiz, pie, 4, 3);
             Controls.Add(raiz);
             ResumeLayout(true);
+        }
+
+        // Fila del proveedor, la factura y su fecha: solo se ve cuando el documento lleva una E000.
+        private void ArmarDatosDeCompra(Panel datos)
+        {
+            EstiloCompras.Rotulo(datos, rotuloProveedor, "Proveedor", 14, 132);
+            EstiloCompras.Campo(datos, txtProveedor, 124, 128, 90);
+            txtProveedor.Font = new Font(Fuente, 10F, FontStyle.Bold);
+            txtProveedor.MaxLength = 40;
+            txtProveedor.TabIndex = 7;
+            txtProveedor.KeyDown += delegate (object s, KeyEventArgs ev)
+            {
+                if (ev.KeyCode == Keys.Enter)
+                {
+                    ev.SuppressKeyPress = true;
+                    ResolverProveedor(true);
+                    if (proveedor != null)
+                    {
+                        txtFactura.Focus();
+                    }
+                }
+            };
+            txtProveedor.Leave += delegate
+            {
+                // la lupa tambien quita el foco
+                if (!cmdProveedor.Focused)
+                {
+                    ResolverProveedor(false);
+                }
+            };
+            EstiloCompras.Lupa(datos, cmdProveedor, 220, 127);
+            cmdProveedor.TabStop = false;
+            cmdProveedor.Click += delegate { ElegirProveedor(); };
+            EstiloCompras.Nombre(datos, lblProveedor, 262, 128, 270);
+            EstiloCompras.Rotulo(datos, rotuloFactura, "Factura", 545, 132);
+            EstiloCompras.Campo(datos, txtFactura, 600, 128, 145);
+            txtFactura.MaxLength = 30;
+            txtFactura.TabIndex = 8;
+            EstiloCompras.Rotulo(datos, rotuloFechaFactura, "Fecha factura", 760, 132);
+            dtpFechaFactura.Format = DateTimePickerFormat.Short;
+            EstiloCompras.Poner(datos, dtpFechaFactura, 856, 128, 104);
+            dtpFechaFactura.TabIndex = 9;
+            VerDatosDeCompra(false);
+        }
+
+        private void VerDatosDeCompra(bool ver)
+        {
+            foreach (Control c in new Control[] { rotuloProveedor, txtProveedor, cmdProveedor, lblProveedor, rotuloFactura, txtFactura,
+                rotuloFechaFactura, dtpFechaFactura })
+            {
+                c.Visible = ver;
+            }
+        }
+
+        private string TransaccionElegida()
+        {
+            DataRowView fila = cboTransaccion.SelectedItem as DataRowView;
+            return fila == null ? null : Convert.ToString(fila["tab_codigo"]).Trim();
+        }
+
+        private bool EsCompra()
+        {
+            return TransaccionElegida() == AjustesInventario.EntradaPorCompra;
+        }
+
+        private bool TieneCompras()
+        {
+            return documento.Lineas.Any(l => l.Transaccion == AjustesInventario.EntradaPorCompra);
+        }
+
+        private void MostrarDatosDeCompra()
+        {
+            if (raiz == null)
+            {
+                return;
+            }
+            bool ver = EsCompra() || TieneCompras();
+            VerDatosDeCompra(ver);
+            raiz.RowStyles[1].Height = ver ? AltoDocumentoConCompra : AltoDocumento;
         }
 
         private static void SoloLectura(Control destino, TextBox campo, int x, int y, int ancho)
@@ -258,6 +385,24 @@ namespace lebrun.formularios.productos
                     Mostrar(lblTrabajador, "", false);
                 }
             };
+            txtProveedor.TextChanged += delegate
+            {
+                if (proveedor != null && txtProveedor.Text != proveedor)
+                {
+                    proveedor = null;
+                    Mostrar(lblProveedor, "", false);
+                }
+            };
+            // la E000 muestra como queda el costo promedio mientras se escribe
+            EventHandler verPromedio = delegate
+            {
+                if (EsCompra())
+                {
+                    MostrarSaldos();
+                }
+            };
+            txtCantidad.TextChanged += verPromedio;
+            txtCosto.TextChanged += verPromedio;
             txtProducto.TextChanged += delegate
             {
                 if (producto != null && txtProducto.Text != producto.Codigo)
@@ -385,6 +530,110 @@ namespace lebrun.formularios.productos
             }
         }
 
+        // ---------------------------------------------------------------- proveedor
+
+        // Como en el Informe de Precios: el codigo (con o sin ceros a la izquierda), el RIF o parte del nombre; si coinciden varios se elige.
+        // pedido: con Enter o al grabar. Al salir del campo no se vuelve a abrir una lista que se cerro sin elegir.
+        private void ResolverProveedor(bool pedido)
+        {
+            string escrito = txtProveedor.Text.Trim();
+            if (escrito.Length == 0)
+            {
+                proveedor = null;
+                Mostrar(lblProveedor, "", false);
+                return;
+            }
+            if (resolviendoProveedor || (proveedor != null && escrito == proveedor) || (!pedido && escrito == textoDescartado))
+            {
+                return;
+            }
+            resolviendoProveedor = true;      // abrir la lista quita el foco del campo: sin esto se buscaria otra vez
+            try
+            {
+                DataTable dt = ajustes.BuscarProveedores(escrito, MaximoProveedores);
+                List<DataRow> filas = dt.Rows.Cast<DataRow>().ToList();
+                Func<DataRow, string> codigo = r => Convert.ToString(r["pro_codigo"]).Trim();
+                DataRow elegido = filas.FirstOrDefault(r => string.Equals(codigo(r), escrito, StringComparison.OrdinalIgnoreCase));
+                if (elegido == null)
+                {
+                    List<DataRow> mismoNumero = filas.Where(r => codigo(r).TrimStart('0') == escrito.TrimStart('0')).ToList();
+                    elegido = mismoNumero.Count == 1 ? mismoNumero[0] : filas.Count == 1 ? filas[0] : null;
+                }
+                if (elegido != null)
+                {
+                    PonerProveedor(codigo(elegido));
+                    return;
+                }
+                if (filas.Count == 0)
+                {
+                    proveedor = null;
+                    Mostrar(lblProveedor, "El proveedor no existe", true);
+                    return;
+                }
+                bool recortada = filas.Count > MaximoProveedores;
+                if (recortada)
+                {
+                    dt.Rows.RemoveAt(dt.Rows.Count - 1);
+                }
+                using (SelectorRegistro selector = new SelectorRegistro(dt, "proveedor", "proveedores", "pro_codigo", "pro_nombre", "pro_rif",
+                    recortada, MaximoProveedores))
+                {
+                    if (selector.ShowDialog(this) == DialogResult.OK)
+                    {
+                        PonerProveedor((selector.Codigo ?? "").Trim());
+                    }
+                    else
+                    {
+                        textoDescartado = escrito;
+                        Mostrar(lblProveedor, "Elija un proveedor", true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Fallo(ex, "buscar el proveedor", "No se pudo buscar el proveedor.");
+            }
+            finally
+            {
+                resolviendoProveedor = false;
+            }
+        }
+
+        private void PonerProveedor(string codigo)
+        {
+            string nombre = ajustes.NombreProveedor(codigo);
+            txtProveedor.Text = codigo;
+            txtProveedor.SelectAll();
+            proveedor = nombre == null ? null : codigo;
+            Mostrar(lblProveedor, nombre ?? "El proveedor no existe", nombre == null);
+        }
+
+        // La lupa abre la lista de proveedores del sistema.
+        private void ElegirProveedor()
+        {
+            string elegido = null;
+            try
+            {
+                using (lbxProveedores lista = new lbxProveedores())
+                {
+                    lista.frmProduct = "Producto";
+                    lista.Eleccion = "1";
+                    lista.StartPosition = FormStartPosition.CenterParent;
+                    lista.ProveedorElegido += delegate (string codigo) { elegido = codigo; };
+                    lista.ShowDialog(this);
+                }
+                if (!string.IsNullOrEmpty(elegido))
+                {
+                    PonerProveedor(elegido);
+                    (proveedor != null ? (Control)txtFactura : txtProveedor).Focus();
+                }
+            }
+            catch (Exception ex)
+            {
+                Fallo(ex, "lista de proveedores", "No se pudo abrir la lista.");
+            }
+        }
+
         // La misma lista de productos que usa la Consulta Gerencial.
         private void ElegirProducto()
         {
@@ -422,7 +671,7 @@ namespace lebrun.formularios.productos
             {
                 string codigo = escrito.PadLeft(15, '0');
                 ProductoAjuste leido = ajustes.Producto(codigo);
-                string impedimento = leido == null ? "El producto no existe." : AjustesInventario.Impedimento(leido);
+                string impedimento = leido == null ? "El producto no existe." : AjustesInventario.Impedimento(leido, null);
                 producto = null;
                 txtProducto.Text = codigo;
                 txtProducto.SelectAll();
@@ -445,6 +694,23 @@ namespace lebrun.formularios.productos
 
         private void MostrarDatosDelProducto()
         {
+            if (EsCompra())
+            {
+                // en la E000 el costo lo escribe el usuario: al pasar a ella se deja en blanco
+                if (txtCosto.ReadOnly)
+                {
+                    txtCosto.ReadOnly = false;
+                    txtCosto.TabStop = true;
+                    txtCosto.BackColor = Color.White;
+                    txtCosto.Clear();
+                }
+            }
+            else
+            {
+                txtCosto.ReadOnly = true;
+                txtCosto.TabStop = false;
+                txtCosto.BackColor = CampoFondo;
+            }
             if (producto == null)
             {
                 txtUnidad.Clear();
@@ -453,18 +719,43 @@ namespace lebrun.formularios.productos
                 return;
             }
             txtUnidad.Text = producto.Unidad;
-            txtCosto.Text = AjustesInventario.CostoDe(producto.CostoPromedio).ToString("N2");
-            decimal existencia, pedido;
-            AjustesInventario.Saldos(producto, documento.Lineas, out existencia, out pedido);
-            string texto = "Existencia: " + producto.Existencia.ToString("0.##") + "     Pedido: " + producto.Pedido.ToString("0.##");
-            if (existencia != producto.Existencia || pedido != producto.Pedido)
+            if (!EsCompra())
             {
-                texto += "     Con las líneas anotadas: " + existencia.ToString("0.##") + " y " + pedido.ToString("0.##");
+                txtCosto.Text = AjustesInventario.Proyectado(producto, documento.Lineas).CostoPromedio.ToString("N2");
             }
-            DataRowView transaccion = cboTransaccion.SelectedItem as DataRowView;
-            if (transaccion != null)
+            MostrarSaldos();
+        }
+
+        // Existencia y pedido del producto escrito, lo que haria la transaccion elegida y, en la E000, como queda el costo promedio.
+        private void MostrarSaldos()
+        {
+            if (producto == null)
             {
-                string codigo = Convert.ToString(transaccion["tab_codigo"]).Trim();
+                lblExistencia.Text = "";
+                return;
+            }
+            ProductoAjuste queda = AjustesInventario.Proyectado(producto, documento.Lineas);
+            string texto = "Existencia: " + producto.Existencia.ToString("0.##") + "     Pedido: " + producto.Pedido.ToString("0.##");
+            if (queda.Existencia != producto.Existencia || queda.Pedido != producto.Pedido)
+            {
+                texto += "     Con las líneas anotadas: " + queda.Existencia.ToString("0.##") + " y " + queda.Pedido.ToString("0.##");
+            }
+            string codigo = TransaccionElegida();
+            if (codigo == AjustesInventario.EntradaPorCompra)
+            {
+                decimal cantidad, costo;
+                texto += "     ·     Costo promedio: " + queda.CostoPromedio.ToString("N2");
+                if (LeerNumero(txtCantidad.Text, out cantidad) && LeerNumero(txtCosto.Text, out costo))
+                {
+                    texto += " → " + AjustesInventario.PromedioConCompra(queda.Existencia, queda.CostoPromedio, cantidad, costo).ToString("N2");
+                }
+                if (queda.Existencia < 0m)
+                {
+                    texto += "   (en negativo: no se promedia)";
+                }
+            }
+            else if (codigo != null)
+            {
                 texto += "     ·     " + codigo + " " + AjustesInventario.Efecto(codigo);
             }
             lblExistencia.Text = texto;
@@ -480,19 +771,25 @@ namespace lebrun.formularios.productos
             cboTransaccion.SelectedIndex = -1;
         }
 
-        // Cantidad sin separador de miles; la parte decimal se escribe con coma o con punto.
-        private void SoloCantidad(object sender, KeyPressEventArgs e)
+        // Cantidad y costo sin separador de miles; la parte decimal se escribe con coma o con punto.
+        private void SoloNumero(object sender, KeyPressEventArgs e)
         {
+            TextBox campo = (TextBox)sender;
+            if (campo.ReadOnly)
+            {
+                return;
+            }
             if (char.IsDigit(e.KeyChar) || char.IsControl(e.KeyChar))
             {
                 return;
             }
             bool separador = e.KeyChar == ',' || e.KeyChar == '.';
-            string queda = txtCantidad.Text.Remove(txtCantidad.SelectionStart, txtCantidad.SelectionLength);
+            string queda = campo.Text.Remove(campo.SelectionStart, campo.SelectionLength);
             e.Handled = !separador || queda.IndexOf(',') >= 0 || queda.IndexOf('.') >= 0;
         }
 
-        private static bool LeerCantidad(string texto, out decimal cantidad)
+        // Mayor que cero y con un maximo de dos decimales.
+        private static bool LeerNumero(string texto, out decimal cantidad)
         {
             texto = (texto ?? "").Trim().Replace(',', '.');
             if (!decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out cantidad))
@@ -522,9 +819,17 @@ namespace lebrun.formularios.productos
                 return;
             }
             decimal cantidad;
-            if (!LeerCantidad(txtCantidad.Text, out cantidad))
+            if (!LeerNumero(txtCantidad.Text, out cantidad))
             {
                 Aviso("Escriba una cantidad mayor que cero, con un máximo de dos decimales y sin separador de miles.", txtCantidad);
+                return;
+            }
+            string codigoTransaccion = TransaccionElegida();
+            bool compra = codigoTransaccion == AjustesInventario.EntradaPorCompra;
+            decimal costo = 0m;
+            if (compra && !LeerNumero(txtCosto.Text, out costo))
+            {
+                Aviso("Escriba el costo de la compra: mayor que cero, con un máximo de dos decimales y sin separador de miles.", txtCosto);
                 return;
             }
             if (documento.Lineas.Count >= AjustesInventario.MaximoLineas)
@@ -537,7 +842,9 @@ namespace lebrun.formularios.productos
             {
                 // la existencia pudo cambiar desde que se escribio el codigo
                 ProductoAjuste actual = ajustes.Producto(producto.Codigo);
-                string impedimento = actual == null ? "El producto no existe." : AjustesInventario.Impedimento(actual);
+                // se mira como quedaria con las lineas anotadas: una E000 anterior le pudo dar costo
+                string impedimento = actual == null ? "El producto no existe."
+                    : AjustesInventario.Impedimento(AjustesInventario.Proyectado(actual, documento.Lineas), codigoTransaccion);
                 if (impedimento != null)
                 {
                     Aviso(impedimento, txtProducto);
@@ -553,10 +860,8 @@ namespace lebrun.formularios.productos
             }
 
             DataRowView transaccion = (DataRowView)cboTransaccion.SelectedItem;
-            string codigoTransaccion = Convert.ToString(transaccion["tab_codigo"]).Trim();
-            decimal existencia, pedido;
-            AjustesInventario.Saldos(producto, documento.Lineas, out existencia, out pedido);
-            string falta = AjustesInventario.FaltaSaldo(codigoTransaccion, existencia, pedido, cantidad);
+            ProductoAjuste queda = AjustesInventario.Proyectado(producto, documento.Lineas);
+            string falta = AjustesInventario.FaltaSaldo(codigoTransaccion, queda.Existencia, queda.Pedido, cantidad);
             if (falta != null)
             {
                 Aviso(falta, txtCantidad);
@@ -570,7 +875,8 @@ namespace lebrun.formularios.productos
             linea.TransaccionDescripcion = Convert.ToString(transaccion["tab_descri"]).Trim();
             linea.Unidad = producto.Unidad;
             linea.Cantidad = cantidad;
-            linea.Costo = AjustesInventario.CostoDe(producto.CostoPromedio);
+            linea.Costo = compra ? costo : queda.CostoPromedio;
+            leidos[linea.Codigo] = producto;
             documento.Lineas.Add(linea);
 
             grilla.Rows.Add(linea.Codigo, linea.Descripcion, linea.Transaccion + " " + linea.TransaccionDescripcion, linea.Unidad,
@@ -597,8 +903,27 @@ namespace lebrun.formularios.productos
             int i = grilla.CurrentRow.Index;
             documento.Lineas.RemoveAt(i);
             grilla.Rows.RemoveAt(i);
+            RecalcularCostos();
+            MostrarDatosDeCompra();
             MostrarDatosDelProducto();
             Resumen();
+        }
+
+        // Al quitar una E000 cambia el costo promedio con el que quedan las lineas siguientes de ese producto.
+        private void RecalcularCostos()
+        {
+            List<LineaAjuste> anteriores = new List<LineaAjuste>();
+            for (int i = 0; i < documento.Lineas.Count; i++)
+            {
+                LineaAjuste linea = documento.Lineas[i];
+                if (linea.Transaccion != AjustesInventario.EntradaPorCompra)
+                {
+                    linea.Costo = AjustesInventario.Proyectado(leidos[linea.Codigo], anteriores).CostoPromedio;
+                    grilla.Rows[i].Cells["costo"].Value = linea.Costo.ToString("N2");
+                    grilla.Rows[i].Cells["total"].Value = linea.Total.ToString("N2");
+                }
+                anteriores.Add(linea);
+            }
         }
 
         private void Resumen()
@@ -623,10 +948,34 @@ namespace lebrun.formularios.productos
                 partes.Add(grupo.Key + ": " + n + (n == 1 ? " línea, " : " líneas, ") + grupo.Sum(l => l.Cantidad).ToString("0.##") +
                     " en total; " + AjustesInventario.Efecto(grupo.First().Transaccion));
             }
+            if (TieneCompras())
+            {
+                partes.Add("");
+                partes.Add("Proveedor: " + documento.Proveedor + " " + lblProveedor.Text);
+                partes.Add("Factura " + documento.Factura + " del " + documento.FechaFactura.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                partes.AddRange(CambiosDeCosto(10));
+            }
             partes.Add("");
             partes.Add("Una vez grabado no se puede modificar ni anular.");
             partes.Add("¿Grabar?");
             return string.Join("\n", partes.ToArray());
+        }
+
+        // Como queda el costo promedio de cada producto con una E000.
+        private IEnumerable<string> CambiosDeCosto(int maximo)
+        {
+            List<string> cambios = documento.Lineas.Where(l => l.Transaccion == AjustesInventario.EntradaPorCompra)
+                .Select(l => l.Codigo).Distinct()
+                .Select(c => c + ": costo promedio " + leidos[c].CostoPromedio.ToString("N2") + " → " +
+                             AjustesInventario.Proyectado(leidos[c], documento.Lineas).CostoPromedio.ToString("N2"))
+                .ToList();
+            if (cambios.Count > maximo)
+            {
+                int resto = cambios.Count - maximo;
+                cambios = cambios.Take(maximo).ToList();
+                cambios.Add("y " + resto + " productos más.");
+            }
+            return cambios;
         }
 
         private void Grabar()
@@ -647,23 +996,40 @@ namespace lebrun.formularios.productos
                 Aviso("Indique el trabajador.", txtTrabajador);
                 return;
             }
+            if (TieneCompras())
+            {
+                ResolverProveedor(true);
+                if (proveedor == null)
+                {
+                    Aviso("Indique el proveedor de la compra.", txtProveedor);
+                    return;
+                }
+                if (txtFactura.Text.Trim().Length == 0)
+                {
+                    Aviso("Indique el número de la factura de la compra.", txtFactura);
+                    return;
+                }
+            }
             if ((txtProducto.Text.Trim().Length > 0 || txtCantidad.Text.Trim().Length > 0) &&
                 MessageBox.Show(this, "Hay un producto escrito que no se agregó a las líneas.\n\n¿Seguir sin él?", TituloVentana,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
                 return;
             }
-            if (MessageBox.Show(this, TextoDeConfirmacion(), TituloVentana, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-            {
-                return;
-            }
-
             documento.CentroCosto = centro;
             documento.Trabajador = trabajador;
             documento.Comentario1 = txtComentario1.Text.Trim();
             documento.Comentario2 = txtComentario2.Text.Trim();
             documento.Fecha = dtpFecha.Value.Date;
+            documento.Proveedor = TieneCompras() ? proveedor : "";
+            documento.Factura = TieneCompras() ? txtFactura.Text.Trim() : "";
+            documento.FechaFactura = dtpFechaFactura.Value.Date;
+
+            if (MessageBox.Show(this, TextoDeConfirmacion(), TituloVentana, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
 
             cmdGrabar.Enabled = false;
             Cursor = Cursors.WaitCursor;

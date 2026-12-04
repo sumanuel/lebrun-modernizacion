@@ -11,8 +11,9 @@ using static lebrun.formularios.gerencial.EstiloGerencial;
 namespace lebrun.formularios.productos
 {
     // Entradas y Salidas de Inventario (Inventario > Transacciones > Entradas y Salidas): los ajustes registrados, del mas reciente al mas
-    // antiguo, con busqueda por numero o por palabra del comentario. Desde aqui se incluye un ajuste nuevo (E001 y S001 suman y restan existencia;
-    // S003 y E003 la pasan a pedido y la devuelven) y se imprime el comprobante de cualquiera. Los ajustes no se modifican ni se anulan.
+    // antiguo, con busqueda por numero o por palabra del comentario. Desde aqui se incluye un ajuste nuevo (E000 entra una compra; E001 suma;
+    // S000 y S001 restan existencia; S003 y E003 la pasan a pedido y la devuelven) y se imprime el comprobante de cualquiera. Los ajustes no se
+    // modifican ni se anulan.
     public class lbxEntradasSalidas : Form
     {
         private const string TituloVentana = "Entradas y Salidas de Inventario";

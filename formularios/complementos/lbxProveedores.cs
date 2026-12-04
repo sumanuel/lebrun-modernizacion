@@ -37,6 +37,8 @@ namespace lebrun.formularios.complementos
         public string Eleccion="0";
         public string frmProduct;
         public string Servicios;
+        // para las ventanas que abren la lista como dialogo: recibe el codigo elegido y la lista se cierra
+        public event Action<string> ProveedorElegido;
         public string ipMaq;
         public string IdMaq;
 
@@ -150,6 +152,20 @@ namespace lebrun.formularios.complementos
         }
 
         // Devuelve el proveedor elegido al Informe de Precios y cierra la lista.
+        private bool EntregarElegido()
+        {
+            if (ProveedorElegido == null)
+            {
+                return false;
+            }
+            if (this.dataGridView1.CurrentRow != null)
+            {
+                ProveedorElegido(Convert.ToString(this.dataGridView1.CurrentRow.Cells[0].Value).Trim());
+                this.Close();
+            }
+            return true;
+        }
+
         private void ElegirParaInformePrecios()
         {
             if (this.dataGridView1.CurrentRow == null)
@@ -212,6 +228,10 @@ namespace lebrun.formularios.complementos
 
         private void dataGridView1_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
+            if (EntregarElegido())
+            {
+                return;
+            }
             if (origen == "lbxInformePrecios")
             {
                 ElegirParaInformePrecios();
@@ -324,6 +344,10 @@ namespace lebrun.formularios.complementos
 
         private void button2_Click(object sender, EventArgs e)
         {
+            if (EntregarElegido())
+            {
+                return;
+            }
             if (origen == "lbxInformePrecios")
             {
                 ElegirParaInformePrecios();
