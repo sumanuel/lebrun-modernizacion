@@ -106,22 +106,24 @@ r = t.add_run("Estado de avance")
 r.bold = True
 r.font.size = Pt(20)
 r.font.color.rgb = AZUL
-p("Condición de pago, forma de pago, mejoras en facturación y revisión de compras y productos — Sistema Lebrun", color=GRIS, tam=11)
-p("Fecha: 28/11/2026. Resume lo pedido en las observaciones del cliente del 10/11/2026, en las respuestas posteriores (incluidos los puntos 15 y 16) y en los informes de pruebas del 20/11/2026 y del 27/11/2026, "
-  "además de la revisión de dos pantallas de Compras y de la pantalla de Productos: lo que ya está hecho, lo que falta y lo que necesita hacer o confirmar el cliente. Las pruebas se hicieron en una copia local de la base de datos (MariaDB) "
+p("Condición de pago, forma de pago, mejoras en facturación y compras, productos y ajustes de inventario — Sistema Lebrun", color=GRIS, tam=11)
+p("Fecha: 04/12/2026. Resume lo pedido en las observaciones del cliente del 10/11/2026, en las respuestas posteriores (incluidos los puntos 15 y 16) y en los informes de pruebas del 20/11/2026 y del 27/11/2026, "
+  "además de la revisión de dos pantallas de Compras y de la pantalla de Productos y de las pautas de Entradas y Salidas de Inventario del 30/11 y del 03/12/2026: lo que ya está hecho, lo que falta y lo que necesita hacer o confirmar el cliente. Las pruebas se hicieron en una copia local de la base de datos (MariaDB) "
   "y en una copia de producción de solo lectura; no se probó con una impresora fiscal ni con el servidor de producción.", cursiva=True, color=GRIS, tam=9)
 
 # ---------------- resumen ----------------
 d.add_heading("1. Resumen", 1)
-p("Lo pedido en las observaciones 1 a 16 y en las pruebas del 20/11 y del 27/11 está programado, probado en el ambiente de pruebas e incluido en el instalador Lebrun_Setup_1.2.2_x86.exe, salvo dos puntos del 27/11 "
-  "que necesitan una respuesta del cliente (buscar por fecha los precios en dólares y los listados de inventario con costos). Además se revisaron y corrigieron dos pantallas de Compras: la Orden de compra para "
-  "Productos y Otras Cuentas x Pagar, que también tienen un diseño nuevo, como el del Informe de Precios. Y a raíz de la consulta sobre el módulo del sistema anterior para cargar productos, se revisó y corrigió la pantalla de Productos: "
-  "el sistema nuevo permite crearlos uno por uno, pero no tiene carga en lote desde Excel (secciones 2.3 y 3.1). Lo que queda es aplicarlo en el ambiente del cliente (primero el script de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
-punto("las versiones anteriores tienen fallas en estas dos pantallas de Compras. Si se cargaron documentos reales con ellas, conviene revisarlos (ver la sección 3.1): la corrección no cambia lo que ya está guardado.", "Importante:")
+p("La versión nueva (Lebrun_Setup_1.2.3_x86.exe) agrega las pantallas de Entradas y Salidas de Inventario y de Código de Transacciones, y corrige fallas de Pedido y Prefactura (sección 2.1). "
+  "Lo pedido en las observaciones 1 a 16 y en las pruebas del 20/11 y del 27/11 ya venía en la versión 1.2.2 y sigue incluido, salvo dos puntos del 27/11 que necesitan una respuesta (buscar por fecha los precios en dólares "
+  "y los listados de inventario con costos). Lo que queda es aplicarlo en el ambiente del cliente (primero los scripts de base de datos y después el instalador), hacer las pruebas y responder las preguntas de la sección 3.")
+punto("la entrada de compra (E000) todavía NO recalcula el costo promedio: suma la cantidad y actualiza el último costo. Falta recibir la forma de calcularlo.", "Importante:")
+punto("las correcciones de costo E004 y E005 aparecerán también en ModelSoft y no deben usarse allí: las trataría como una entrada de mercancía.", "Importante:")
+punto("las versiones anteriores a la 1.2.2 tienen fallas en la Orden de compra para Productos y en Otras Cuentas x Pagar. Si se cargaron documentos reales con ellas, conviene revisarlos (ver la sección 3.1): la corrección no cambia lo que ya está guardado.", "Importante:")
+p("Ya entregado en la versión 1.2.2:", negrita=True)
 punto("el reporte del cuadre de caja ya no sale en blanco; la búsqueda de precios en bolívares por fecha ya trae resultados; en la factura se ve la sigla de la forma de pago; el Informe de Precios muestra el proveedor en el título; "
       "y el Estado de cuentas se puede imprimir.", "Pruebas del 27/11:")
 punto("se corrigió el guardado (podía decir que había guardado sin haberlo hecho) y ya funcionan los botones que no respondían.", "Pantalla de Productos:")
-punto("Una sola tabla de condiciones y formas de pago, con siglas y pantalla de mantenimiento; Contado es el código 07.", "Condición y forma de pago:")
+punto("una sola tabla de condiciones y formas de pago, con siglas y pantalla de mantenimiento; Contado es el código 07.", "Condición y forma de pago:")
 punto("origen de la venta, tasa de cambio en cada factura, monto cobrado cuando el pago es parcial y estado de cobro (Pagado, Parcial, Pendiente).", "Observaciones 7 a 10:")
 punto("el monto original en dólares o euros se guarda junto con la tasa usada; y hay una pantalla nueva de Estado de cuentas.", "Además:")
 punto("la tasa de cambio se guarda con hasta 8 decimales, como la publica el BCV.", "Observación 15:")
@@ -191,8 +193,40 @@ tabla(
     columna_estado=2,
 )
 
+# ---------------- novedades 1.2.3 ----------------
+d.add_heading("2.1 Novedades de la versión 1.2.3", 2)
+tabla(
+    ["Tema", "Qué se hizo", "Estado"],
+    [
+        ["Inventario > Transacciones > Entradas y Salidas (pantalla nueva)",
+         "Lista con búsqueda por número o por palabra del comentario, alta de ajustes (centro de costo, trabajador, comentarios y productos) y comprobante impreso con la disposición de ModelSoft. "
+         "Al elegir un producto muestra la existencia, el pedido y lo que hará la transacción. Un ajuste registrado no se modifica ni se anula: para corregirlo se registra otro.", "Hecho"],
+        ["Transacciones disponibles",
+         "E000, entrada de una compra: pide proveedor, factura, fecha y costo; suma a la existencia y actualiza el último costo y la última compra. E001 suma; S000 y S001 restan, con el costo promedio. "
+         "S003 pasa mercancía de existencia a pedido y E003 de pedido a existencia: se puede mover todo, pero nunca más de lo que hay. E004 corrige el último costo y E005 el costo promedio: no llevan cantidad, "
+         "piden la clave de un supervisor y guardan el costo anterior y el nuevo.", "Hecho"],
+        ["Qué productos acepta",
+         "Solo productos activos. Un producto sin costo promedio admite únicamente E000, E004 y E005 (con la E005 se le pone).", "Hecho"],
+        ["Inventario > Fichero > Código de Transacciones (pantalla nueva)",
+         "Permite activar o desactivar cada transacción por empresa; las desactivadas no se ofrecen ni se graban. No crea, cambia ni borra códigos. Solo afecta al sistema nuevo: ModelSoft las sigue ofreciendo todas.", "Hecho"],
+        ["¿Dónde se controla la cantidad de renglones de un documento?",
+         "En los tipos de documentos del cliente (en ModelSoft: Tipos de Documentos del Cliente). La prefactura usaba el máximo de la factura y, al limpiar la pantalla, pedido, cotización y prefactura volvían al de la factura; "
+         "ahora cada pantalla usa el suyo, y la prefactura no pasa del de la factura porque al cerrarse genera una. Cambio visible: al modificar un pedido se aplica el máximo del pedido (el mismo que al crearlo) y no el de la factura.", "Hecho"],
+        ["Comprobante de pedido",
+         "Al guardar un pedido salía un error, no aparecía el comprobante y la ventana no se cerraba. Además marcaba «+» en productos vendidos a precio de lista; ahora «+» es por encima del precio de lista y «-» por debajo.", "Hecho"],
+        ["Vendedor en Pedido y Prefactura",
+         "El vendedor que trae el cliente se veía en pantalla pero no quedaba cargado si no se daba Enter: los renglones se grababan sin vendedor y al confirmar salía un error.", "Hecho"],
+        ["Modificar una prefactura",
+         "Al guardar solo se grababan los renglones (el subtotal, el IVA y el neto quedaban viejos) y un renglón eliminado podía seguir guardado.", "Hecho"],
+        ["Sin transportes registrados",
+         "Pedido, Prefactura y Clientes al Mayor daban error cuando no hay transportes cargados.", "Hecho"],
+    ],
+    [4.2, 10.5, 2.0],
+    columna_estado=2,
+)
+
 # ---------------- pruebas del 27/11 ----------------
-d.add_heading("2.1 Informe de pruebas del 27/11/2026", 2)
+d.add_heading("2.2 Informe de pruebas del 27/11/2026", 2)
 tabla(
     ["Lo reportado", "Cómo quedó", "Estado"],
     [
@@ -220,7 +254,7 @@ tabla(
 )
 
 # ---------------- revision de compras ----------------
-d.add_heading("2.2 Revisión de dos pantallas de Compras", 2)
+d.add_heading("2.3 Revisión de dos pantallas de Compras", 2)
 tabla(
     ["Pantalla", "Qué pasaba y cómo quedó", "Estado"],
     [
@@ -245,7 +279,7 @@ tabla(
 )
 
 # ---------------- revision de productos ----------------
-d.add_heading("2.3 Revisión de la pantalla de Productos (Inventario > Fichero > Productos)", 2)
+d.add_heading("2.4 Revisión de la pantalla de Productos (Inventario > Fichero > Productos)", 2)
 tabla(
     ["Tema", "Qué pasaba y cómo quedó", "Estado"],
     [
@@ -274,8 +308,13 @@ d.add_heading("3.1 Por parte del cliente", 2)
 tabla(
     ["Qué", "Detalle", "Estado"],
     [
-        ["¿Cuál es el módulo del sistema anterior para «cargar productos»?", "El sistema nuevo permite crear productos uno por uno (Inventario > Fichero > Productos). No tiene carga de muchos productos desde Excel, y las opciones «Inventario Inicial» y «Entradas y Salidas» aparecen en el menú pero todavía no tienen pantalla. "
-         "Indicar si se refiere a crear productos, a cargarlos desde Excel o a cargar existencias, con una captura de la pantalla y la ruta del menú.", "Pendiente"],
+        ["Entrada de compra (E000): ¿cómo se calcula el costo promedio?", "Enviar la forma de cálculo. Mientras tanto la E000 no cambia el costo promedio.", "Pendiente"],
+        ["Confirmar las correcciones de costo", "Se programó E004 = último costo y E005 = costo promedio. Confirmar que es así.", "Pendiente"],
+        ["Probar Entradas y Salidas", "Registrar una entrada de compra, una salida, un paso a pedido y su regreso y una corrección de costo; revisar el comprobante en su impresora. En la corrección de costo, probar con un usuario que no sea supervisor.", "Pendiente"],
+        ["Probar Pedido y Prefactura", "Crear un pedido, cerrarlo, modificar la prefactura y revisar los totales y el comprobante.", "Pendiente"],
+        ["Revisar prefacturas modificadas antes", "Solo si se modificaron con una versión anterior del sistema nuevo: pueden tener los totales viejos. La versión nueva no cambia lo ya guardado.", "Pendiente"],
+        ["Cargar productos", "Se pueden crear uno por uno (Inventario > Fichero > Productos) y registrar existencias con Entradas y Salidas. No hay carga de muchos productos desde Excel y «Inventario Inicial» todavía no tiene pantalla. "
+         "Si necesita algo de esto, indicarlo con una captura de la pantalla del sistema anterior y la ruta del menú.", "Pendiente"],
         ["Productos: ¿«Eliminar» debe impedirse si el producto tiene existencia?", "Hoy el producto queda inactivo sin ningún aviso, aunque tenga existencia.", "Pendiente"],
         ["Productos: ¿quién puede cambiar precios y ofertas?", "Desde Productos > Opciones adicionales se abren Cambio de Precio y Off sin revisar los permisos del menú del usuario. Indicar si debe limitarse a quienes tienen esas opciones en su menú.", "Pendiente"],
         ["Productos: ¿usan «Ubicación Física»?", "El botón se ocultó. Si la usan, habría que hacer esa pantalla.", "Pendiente"],
@@ -310,12 +349,18 @@ punto("No se revisaron los reportes ni todas las pantallas que muestran la tasa;
 punto("En Otras Cuentas x Pagar el documento se graba completo o no se graba, pero las retenciones que se generan después con sus botones todavía no se graban de esa forma.")
 punto("En la pantalla de Productos solo se puede asignar una unidad de medida a cada producto, y no se puede eliminar si el producto no tiene precios.")
 
+punto("Entradas y Salidas: falta la opción de permitir existencias negativas por empresa. Tampoco se hicieron E002, S002 ni la pantalla de Transferencia Entre Almacenes (los pasos entre existencia y pedido se hacen con S003 y E003).")
+punto("El proveedor y el número de factura de una E000 quedan en la ficha del producto, no en el documento del ajuste (igual que en ModelSoft). La pantalla no registra productos cuya unidad tenga un factor distinto de 1.")
+punto("Al modificar un pedido o una prefactura se muestra el vendedor del cliente y no el que se grabó; y si se cambia el vendedor después de agregar renglones, los anteriores conservan el anterior.")
+punto("En Modificar Pedido la dirección de entrega sale vacía y se pierde al guardar.")
+punto("Los pedidos grabados antes de esta versión pueden seguir mostrando «+» al reimprimirlos.")
+
 # ---------------- entrega ----------------
 d.add_heading("4. Entrega e instalación", 1)
-p("Todo lo anterior está integrado en el programa principal y en el instalador. Se entregan dos archivos: el instalador Lebrun_Setup_1.2.2_x86.exe y el paquete de scripts Scripts_BD_1.2.2.zip. "
-  "Falta aplicarlos en el ambiente del cliente. Si ya tiene instalada la versión 1.2.1, el instalador la actualiza conservando el servidor y la configuración.")
-p("Scripts de base de datos. En esta entrega el paquete Scripts_BD_1.2.2.zip trae SOLO el script nuevo de esta versión: orden_compra/01 (agrega a la orden de compra los porcentajes de descuento y amplía su tasa a 8 decimales). "
-  "Las demás mejoras de esta entrega no necesitan scripts. Los scripts de las versiones anteriores ya se entregaron (con la 1.2.0 y la 1.2.1) y no hay que volver a ejecutarlos; la tabla siguiente los lista como referencia "
+p("Todo lo anterior está integrado en el programa principal y en el instalador. Se entregan dos archivos: el instalador Lebrun_Setup_1.2.3_x86.exe y el paquete de scripts Scripts_BD_1.2.3.zip. "
+  "Falta aplicarlos en el ambiente del cliente. Si ya tiene instalada la versión 1.2.2, el instalador la actualiza conservando el servidor y la configuración.")
+p("Scripts de base de datos. En esta entrega el paquete Scripts_BD_1.2.3.zip trae SOLO los scripts nuevos de esta versión: la carpeta entradas_salidas (01 a 05), que preparan las pantallas de Entradas y Salidas y de Código de Transacciones. "
+  "Las demás mejoras de esta entrega no necesitan scripts. Los scripts de las versiones anteriores ya se entregaron y no hay que volver a ejecutarlos; la tabla siguiente los lista como referencia "
   "(cada carpeta tiene Implementar, con lo que se ejecuta, y Revertir, con lo que lo deshace; se pueden ejecutar más de una vez). Los números 01 a 11 son de la carpeta condicion_pago:", negrita=True)
 tabla(
     ["N.º", "Para qué sirve"],
@@ -333,13 +378,18 @@ tabla(
         ["Contacto 01", "(carpeta clientes_contacto) Agrega la fecha de nacimiento del cliente (admclientes.cli_fechanac). Ejecutarlo ANTES de instalar la versión nueva: cada cliente que se carga lee ese campo."],
         ["Tasa 01", "(carpeta tasa_cambio) Amplía a 8 decimales la tasa del historial de divisas, de las facturas y de los pagos en divisa. Reconstruye las tablas admdoccli y admmovcaja: ejecutarlo fuera del horario de trabajo."],
         ["Informe 01", "(carpeta informe_precios) Pone la pantalla Informe de Precios en el menú Inventario > Informes. No cambia tablas, solo el menú."],
-        ["Orden 01 (nuevo)", "(carpeta orden_compra) Agrega los porcentajes de descuento a la orden de compra y amplía su tasa de cambio a 8 decimales. Es el único de esta entrega."],
+        ["Orden 01", "(carpeta orden_compra) Agrega los porcentajes de descuento a la orden de compra y amplía su tasa de cambio a 8 decimales."],
+        ["Entradas 01 (nuevo)", "(carpeta entradas_salidas) Crea el correlativo de los ajustes, que continúa desde el último ajuste registrado."],
+        ["Entradas 02 (nuevo)", "Asigna la pantalla a Inventario > Transacciones > Entradas y Salidas."],
+        ["Entradas 03 (nuevo)", "Crea la tabla donde se anota qué transacciones están desactivadas (sin filas, todas activas)."],
+        ["Entradas 04 (nuevo)", "Asigna la pantalla a Inventario > Fichero > Código de Transacciones."],
+        ["Entradas 05 (nuevo)", "Crea las transacciones E004 y E005."],
     ],
     [2.6, 14.1],
 )
-punto("Hacer un respaldo y ejecutar el script nuevo ANTES de instalar la versión nueva del programa: sin él las órdenes de compra no se pueden grabar, ver ni imprimir. "
+punto("Hacer un respaldo y ejecutar los cinco scripts nuevos, en orden, ANTES de instalar la versión nueva: sin ellos no se pueden registrar ajustes. "
       "Si la base todavía no tiene los scripts anteriores (por ejemplo una instalación nueva), hay que pedir el paquete completo.")
-punto("Esta versión no agrega opciones al menú.")
+punto("Entradas y Salidas y Código de Transacciones eran opciones del menú sin pantalla: las ven los perfiles que ya las tenían activas; a los demás se les activan en la pantalla de perfiles.")
 punto("Los perfiles que no sean ADMINISTRADOR necesitan que se les active la opción «Origen de la Venta» en la pantalla de perfiles; «Estado de Cuentas» e «Informe de Precios» las ven los perfiles que ya las tenían activas.")
 punto("Para cobrar en divisa debe haber una tasa del dólar o del euro cargada; si no la hay, el programa no deja cobrar en esa divisa y lo avisa.")
 
@@ -372,7 +422,13 @@ punto("Pantalla de Productos: se probaron en el programa el alta con proveedores
       "la vista previa de impresión, la unidad, el precio y la oferta desde Opciones adicionales, y la eliminación de ofertas. No se probaron las búsquedas por sub-categoría, alícuota, fabricante y procedencia, la modificación de una unidad ni la facturación de un producto recién creado. Los datos de prueba se borraron.")
 punto("Instalador 1.2.2: se probó como actualización silenciosa de una instalación 1.2.1 en una PC de pruebas (conserva el servidor y la configuración, registra la versión nueva, deja un solo desinstalador y los controles de la impresora fiscal registrados), "
       "y el programa instalado abre las dos pantallas de Compras y la de Productos (con su vista previa de impresión y sus opciones adicionales). No se probó en una PC limpia ni con el asistente visible.")
-punto("No se probó con MySQL 5.5 real ni con impresora fiscal.")
+punto("Entradas y Salidas: en la base local se probaron las ocho transacciones (reglas, rechazos, fallas provocadas al grabar sin dejar nada a medias y dos procesos grabando a la vez) y la pantalla (alta, clave de supervisor, "
+      "comprobante y activar o desactivar transacciones). Los cinco scripts se aplicaron, se repitieron, se revirtieron y se aplicaron otra vez. No se probó junto con ModelSoft en uso ni con un usuario que no sea supervisor.")
+punto("Pedido y Prefactura: se probó en el programa un pedido nuevo, su comprobante, el cierre a prefactura, modificar y guardar la prefactura y el máximo de renglones, con y sin transportes registrados. "
+      "El máximo no se probó en pantalla en cotización ni en factura. Clientes al Mayor se probó cargando su ventana por separado, porque no está en el menú de la base de pruebas.")
+punto("Instalador 1.2.3: se probó como actualización silenciosa de la 1.2.2 en una PC de pruebas (conserva el servidor y la configuración, registra la versión nueva y deja un solo desinstalador), y el programa instalado abre "
+      "Entradas y Salidas, Código de Transacciones y Pedido. No se probó en una PC limpia ni con el asistente visible.")
+punto("No se probó con MySQL 5.5 real, con impresora física ni con impresora fiscal.")
 
 d.save(RUTA)
 print("guardado", RUTA)
