@@ -218,6 +218,9 @@ tabla(
          "El vendedor que trae el cliente se veía en pantalla pero no quedaba cargado si no se daba Enter: los renglones se grababan sin vendedor y al confirmar salía un error.", "Hecho"],
         ["Modificar una prefactura",
          "Al guardar solo se grababan los renglones (el subtotal, el IVA y el neto quedaban viejos) y un renglón eliminado podía seguir guardado.", "Hecho"],
+        ["Modificar un pedido o una prefactura",
+         "Se mostraban el vendedor y el transporte del cliente en vez de los grabados, y en Modificar Pedido se perdía la dirección de entrega (al guardar quedaban cambiados). Ahora se conservan los datos del documento; "
+         "en Devolución de Nota de Entrega también se muestra la condición de pago grabada. Si el vendedor grabado ya está inactivo, queda el del cliente.", "Hecho"],
         ["Sin transportes registrados",
          "Pedido, Prefactura y Clientes al Mayor daban error cuando no hay transportes cargados.", "Hecho"],
     ],
@@ -311,8 +314,8 @@ tabla(
         ["Entrada de compra (E000): ¿cómo se calcula el costo promedio?", "Enviar la forma de cálculo. Mientras tanto la E000 no cambia el costo promedio.", "Pendiente"],
         ["Confirmar las correcciones de costo", "Se programó E004 = último costo y E005 = costo promedio. Confirmar que es así.", "Pendiente"],
         ["Probar Entradas y Salidas", "Registrar una entrada de compra, una salida, un paso a pedido y su regreso y una corrección de costo; revisar el comprobante en su impresora. En la corrección de costo, probar con un usuario que no sea supervisor.", "Pendiente"],
-        ["Probar Pedido y Prefactura", "Crear un pedido, cerrarlo, modificar la prefactura y revisar los totales y el comprobante.", "Pendiente"],
-        ["Revisar prefacturas modificadas antes", "Solo si se modificaron con una versión anterior del sistema nuevo: pueden tener los totales viejos. La versión nueva no cambia lo ya guardado.", "Pendiente"],
+        ["Probar Pedido y Prefactura", "Crear un pedido con un vendedor y una dirección de entrega distintos a los del cliente; modificarlo, cerrarlo, modificar la prefactura y revisar que esos datos se conservan, los totales y el comprobante.", "Pendiente"],
+        ["Revisar pedidos y prefacturas modificados antes", "Solo si se modificaron con una versión anterior del sistema nuevo: pueden tener los totales viejos, o el vendedor, el transporte o la dirección de entrega cambiados. La versión nueva no corrige lo ya guardado.", "Pendiente"],
         ["Cargar productos", "Se pueden crear uno por uno (Inventario > Fichero > Productos) y registrar existencias con Entradas y Salidas. No hay carga de muchos productos desde Excel y «Inventario Inicial» todavía no tiene pantalla. "
          "Si necesita algo de esto, indicarlo con una captura de la pantalla del sistema anterior y la ruta del menú.", "Pendiente"],
         ["Productos: ¿«Eliminar» debe impedirse si el producto tiene existencia?", "Hoy el producto queda inactivo sin ningún aviso, aunque tenga existencia.", "Pendiente"],
@@ -351,8 +354,7 @@ punto("En la pantalla de Productos solo se puede asignar una unidad de medida a 
 
 punto("Entradas y Salidas: falta la opción de permitir existencias negativas por empresa. Tampoco se hicieron E002, S002 ni la pantalla de Transferencia Entre Almacenes (los pasos entre existencia y pedido se hacen con S003 y E003).")
 punto("El proveedor y el número de factura de una E000 quedan en la ficha del producto, no en el documento del ajuste (igual que en ModelSoft). La pantalla no registra productos cuya unidad tenga un factor distinto de 1.")
-punto("Al modificar un pedido o una prefactura se muestra el vendedor del cliente y no el que se grabó; y si se cambia el vendedor después de agregar renglones, los anteriores conservan el anterior.")
-punto("En Modificar Pedido la dirección de entrega sale vacía y se pierde al guardar.")
+punto("En un pedido nuevo, si se cambia el vendedor después de agregar renglones, los renglones anteriores conservan el vendedor anterior.")
 punto("Los pedidos grabados antes de esta versión pueden seguir mostrando «+» al reimprimirlos.")
 
 # ---------------- entrega ----------------
@@ -426,6 +428,8 @@ punto("Entradas y Salidas: en la base local se probaron las ocho transacciones (
       "comprobante y activar o desactivar transacciones). Los cinco scripts se aplicaron, se repitieron, se revirtieron y se aplicaron otra vez. No se probó junto con ModelSoft en uso ni con un usuario que no sea supervisor.")
 punto("Pedido y Prefactura: se probó en el programa un pedido nuevo, su comprobante, el cierre a prefactura, modificar y guardar la prefactura y el máximo de renglones, con y sin transportes registrados. "
       "El máximo no se probó en pantalla en cotización ni en factura. Clientes al Mayor se probó cargando su ventana por separado, porque no está en el menú de la base de pruebas.")
+punto("Modificar pedido y prefactura: se probó en el programa un pedido con vendedor, condición de pago, transporte y dirección de entrega distintos a los del cliente; modificarlo y guardar, cerrarlo, modificar la prefactura y guardar: "
+      "los cuatro datos se conservan en la base. También con el vendedor grabado inactivo. No se probó el cierre de la prefactura a factura.")
 punto("Instalador 1.2.3: se probó como actualización silenciosa de la 1.2.2 en una PC de pruebas (conserva el servidor y la configuración, registra la versión nueva y deja un solo desinstalador), y el programa instalado abre "
       "Entradas y Salidas, Código de Transacciones y Pedido. No se probó en una PC limpia ni con el asistente visible.")
 punto("No se probó con MySQL 5.5 real, con impresora física ni con impresora fiscal.")
